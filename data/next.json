@@ -1,46 +1,46 @@
 {
-  "scraped_at": "2026-11-29T02:03:45Z",
+  "scraped_at": "2026-11-29T08:40:50Z",
   "lotto649": {
-    "draw_number": 4472,
-    "draw_date": "2026-11-28",
+    "draw_number": 4473,
+    "draw_date": "2026-12-02",
     "jackpot": 5000000,
-    "gold_ball_amount": 12000000,
-    "balls_remaining": 29,
+    "gold_ball_amount": 14000000,
+    "balls_remaining": 28,
     "source": "wclc",
     "forecast": {
-      "plays": 3872953,
-      "low": 3728694,
-      "high": 4009622,
+      "plays": 3535656,
+      "low": 3403961,
+      "high": 3660422,
       "special": false,
       "assumes_no_super_draw": true,
       "backtest_mape": 0.0276,
-      "backtest_draws": 339
+      "backtest_draws": 340
     },
     "value": {
-      "per_dollar": 0.2228,
+      "per_dollar": 0.2434,
       "per_dollar_range": [
-        0.2183,
-        0.2279
+        0.2382,
+        0.2492
       ],
-      "per_dollar_all_prizes": 0.4033,
+      "per_dollar_all_prizes": 0.4234,
       "per_dollar_all_prizes_range": [
-        0.399,
-        0.4082
+        0.4184,
+        0.4291
       ],
       "parts": {
-        "gold_ball": 0.1187,
-        "classic_jackpot": 0.1041,
+        "gold_ball": 0.138,
+        "classic_jackpot": 0.1053,
         "super_draw": 0.0,
-        "lower_tiers": 0.1805
+        "lower_tiers": 0.1801
       },
       "odds_one_in": {
-        "jackpot": 112315637,
+        "jackpot": 98998368,
         "classic_jackpot": 13983816,
-        "million_plus": 3032949
+        "million_plus": 2822115
       },
       "price": 3
     },
-    "as_of": "2026-11-29T02:03:45Z"
+    "as_of": "2026-11-29T08:40:50Z"
   },
   "lottomax": {
     "draw_number": 1292,
@@ -82,7 +82,7 @@
       },
       "price": 6
     },
-    "as_of": "2026-11-29T02:03:45Z"
+    "as_of": "2026-11-29T08:40:50Z"
   },
   "recommendation": {
     "play": false,
@@ -90,15 +90,15 @@
     "top_prizes": {
       "game": "lottomax",
       "per_dollar": 0.2665,
-      "runner_up_per_dollar": 0.2228,
-      "margin": 0.0437,
+      "runner_up_per_dollar": 0.2434,
+      "margin": 0.0231,
       "close_call": false
     },
     "all_prizes": {
       "game": "lottomax",
       "per_dollar": 0.462,
-      "runner_up_per_dollar": 0.4033,
-      "margin": 0.0587,
+      "runner_up_per_dollar": 0.4234,
+      "margin": 0.0386,
       "close_call": false
     }
   },
