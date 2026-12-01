@@ -1,12 +1,12 @@
 {
-  "scraped_at": "2026-11-30T04:30:21Z",
+  "scraped_at": "2026-12-01T00:07:35Z",
   "lotto649": {
     "draw_number": 4473,
     "draw_date": "2026-12-02",
     "jackpot": 5000000,
     "gold_ball_amount": 14000000,
     "balls_remaining": 28,
-    "source": "wclc",
+    "source": "lotterycanada",
     "forecast": {
       "plays": 3535656,
       "low": 3403961,
@@ -40,7 +40,7 @@
       },
       "price": 3
     },
-    "as_of": "2026-11-30T04:30:21Z"
+    "as_of": "2026-12-01T00:07:35Z"
   },
   "lottomax": {
     "draw_number": 1292,
@@ -49,7 +49,7 @@
     "maxmillions_count": 2,
     "maxplus_count": 50,
     "maxplus_prize": 100000,
-    "source": "wclc",
+    "source": "lotterycanada",
     "forecast": {
       "plays": 4320598,
       "low": 4156386,
@@ -82,7 +82,7 @@
       },
       "price": 6
     },
-    "as_of": "2026-11-30T04:30:21Z"
+    "as_of": "2026-12-01T00:07:35Z"
   },
   "recommendation": {
     "play": false,
@@ -102,6 +102,14 @@
       "close_call": false
     }
   },
-  "errors": [],
-  "warnings": []
+  "errors": [
+    "Lotto 6/49: WCLC results page unreadable, no new draws (no draws found on the listing page)",
+    "Lotto Max: WCLC results page unreadable, no new draws (no draws found on the listing page)"
+  ],
+  "warnings": [
+    "WCLC next-draw sidebar unreadable (next-jackpot sidebar not found)",
+    "Lotto 6/49: next draw taken from the backup source, Lottery Canada",
+    "Lotto Max: next draw taken from the backup source, Lottery Canada",
+    "Lotto Max: MAXMILLIONS count not shown; assumed 2 from the jackpot"
+  ]
 }
