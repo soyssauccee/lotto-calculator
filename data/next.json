@@ -1,5 +1,5 @@
 {
-  "scraped_at": "2026-12-05T19:20:30Z",
+  "scraped_at": "2026-12-06T02:20:10Z",
   "lotto649": {
     "draw_number": 4474,
     "draw_date": "2026-12-05",
@@ -40,7 +40,7 @@
       },
       "price": 3
     },
-    "as_of": "2026-12-05T19:20:30Z"
+    "as_of": "2026-12-06T02:20:10Z"
   },
   "lottomax": {
     "draw_number": 1294,
@@ -82,7 +82,7 @@
       },
       "price": 6
     },
-    "as_of": "2026-12-05T19:20:30Z"
+    "as_of": "2026-12-06T02:20:10Z"
   },
   "recommendation": {
     "play": false,
