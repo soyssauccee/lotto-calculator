@@ -3,7 +3,7 @@ from datetime import date
 import pytest
 
 from lottocalc import model
-from lottocalc.sources import wclc
+from lottocalc.sources import bclc
 
 
 @pytest.mark.parametrize(
@@ -106,7 +106,7 @@ def test_history_gaps_late_start_and_off_schedule_draws_are_reported():
 
 
 def test_check_draw_catches_parser_drift(page):
-    draw = wclc.parse_prize_details(page("wclc_649_4452.html"), model.LOTTO_649, 4452)
+    draw = bclc.parse_draw(page("bclc_649_4452.json"), model.LOTTO_649)
     tiers = {k: v for k, v in draw["tier_winners"].items() if k != "3/6"}
     problems = model.check_draw(dict(draw, numbers=[1, 2, 3], tier_winners=tiers))
     assert any("winning numbers" in p for p in problems)

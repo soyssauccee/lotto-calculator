@@ -17,18 +17,18 @@ from zoneinfo import ZoneInfo
 
 from lottocalc import forecast, model, sales, store, value
 from lottocalc.http import FetchError, PoliteSession
-from lottocalc.sources import NotPosted, ParseError, lotterycanada, wclc
+from lottocalc.sources import NotPosted, ParseError, bclc, lotterycanada
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 EASTERN = ZoneInfo("America/Toronto")
-FIRST_RUN_DRAWS = 8  # with no history stored yet, take the draws on the listing page
+FIRST_RUN_DRAWS = 8  # with no history stored yet, take this many of the newest draws
 MAX_CATCH_UP = 30  # a longer gap is a job for the backfill
 CHECKPOINT_EVERY = 25  # during a long catch-up, save after this many new draws
 BACKFILL_DELAY = 2.0  # seconds between requests during a backfill
-# WCLC lists a draw about 1¼ hours after it but posts the prizes about 2 hours after. Until
-# this long after the draw, a listed draw without its prizes is waited for, not an error.
+# A draw's prizes are posted a couple of hours after it. Until this long after the draw,
+# a draw without its prizes is waited for, not an error.
 POSTING_GRACE = timedelta(hours=12)
-SOURCE_NAMES = {"wclc": "WCLC", "lotterycanada": "Lottery Canada"}
+SOURCE_NAMES = {"bclc": "BCLC", "lotterycanada": "Lottery Canada"}
 
 
 @dataclass
@@ -48,39 +48,27 @@ def update(session, draws, previous_next, now, first_run_draws=FIRST_RUN_DRAWS, 
     report = Report()
     stamp = now.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
-    listings, upcoming, sidebar_problem = {}, {}, None
+    newest, upcoming = {}, {}
+    try:
+        newest = bclc.parse_latest(session.get(bclc.LATEST_URL))
+    except Exception as exc:
+        report.errors.append(f"BCLC's newest draws unavailable, so no new draws ({_problem(exc)})")
     for game in model.GAMES:
         name = model.GAME_NAMES[game]
         try:
-            html = session.get(wclc.LISTING_URLS[game])
-        except Exception as exc:
-            report.errors.append(f"{name}: WCLC results page unavailable, no new draws ({_problem(exc)})")
+            upcoming[game] = dict(bclc.parse_next(session.get(bclc.NEXT_URLS[game]), game), source="bclc")
             continue
-        try:
-            listings[game] = wclc.parse_draw_list(html)
         except Exception as exc:
-            report.errors.append(f"{name}: WCLC results page unreadable, no new draws ({_problem(exc)})")
-        if not upcoming:
-            try:
-                upcoming = {g: dict(info, source="wclc") for g, info in wclc.parse_next(html).items()}
-            except Exception as exc:
-                sidebar_problem = f"WCLC next-draw sidebar unreadable ({_problem(exc)})"
-
-    for game in model.GAMES:
-        if game in upcoming:
-            continue
-        name = model.GAME_NAMES[game]
+            report.warnings.append(f"{name}: BCLC next-draw info unavailable ({_problem(exc)})")
         try:
             info = lotterycanada.parse_next(session.get(lotterycanada.NEXT_URLS[game]), game)
         except Exception as exc:
-            report.errors.append(f"{name}: next draw unavailable from WCLC and Lottery Canada ({_problem(exc)})")
+            report.errors.append(f"{name}: next draw unavailable from BCLC and Lottery Canada ({_problem(exc)})")
             continue
         upcoming[game] = dict(info, source="lotterycanada")
-    if sidebar_problem:
-        report.warnings.append(sidebar_problem)
 
-    for game, listing in listings.items():
-        _catch_up(session, game, listing, draws, now, stamp, report, first_run_draws, backfill, checkpoint)
+    for game, latest in newest.items():
+        _catch_up(session, game, latest, draws, now, stamp, report, first_run_draws, backfill, checkpoint)
 
     next_doc = {"scraped_at": stamp}
     today = now.astimezone(EASTERN).date()
@@ -136,28 +124,33 @@ def update(session, draws, previous_next, now, first_run_draws=FIRST_RUN_DRAWS, 
     return next_doc, report
 
 
-def _catch_up(session, game, listing, draws, now, stamp, report, first_run_draws, backfill, checkpoint):
-    """Fetch every draw up to the newest listed one that isn't stored, filling gaps too."""
+def _catch_up(session, game, newest, draws, now, stamp, report, first_run_draws, backfill, checkpoint):
+    """Fetch every draw up to the newest one that isn't stored, filling gaps too."""
     name = model.GAME_NAMES[game]
-    listed = {item["draw_number"]: item["draw_date"] for item in listing}
     have = {d["draw_number"] for d in draws if d["game"] == game}
-    latest = max(listed)
+    latest = newest["draw_number"]
     if backfill or have:
         start = model.FORMAT_FIRST_DRAW[game] if backfill else min(have)
-        wanted = [n for n in range(start, latest + 1) if n not in have]
     else:
-        wanted = sorted(listed)[-first_run_draws:]
+        start = latest - first_run_draws + 1
+    wanted = [n for n in range(start, latest + 1) if n not in have]
     if len(wanted) > MAX_CATCH_UP and not backfill:
         report.warnings.append(
             f"{name}: {len(wanted)} draws missing; fetching the newest {MAX_CATCH_UP}, backfill the rest"
         )
         wanted = wanted[-MAX_CATCH_UP:]
+    # Results are looked up by date: count back along the draw schedule from the newest draw.
+    newest_date = date.fromisoformat(newest["draw_date"])
+    dates = model.draws_between(game, newest_date - timedelta(days=4 * (latest - start + 1)), newest_date)
     for number in wanted:
+        draw_date = dates[number - latest - 1].isoformat()
         try:
-            html = session.get(wclc.DETAILS_URLS[game].format(number))
-            record = wclc.parse_prize_details(html, game, number)
+            record = bclc.parse_draw(session.get(bclc.draw_url(game, draw_date)), game)
+            if record["draw_number"] != number:
+                raise ParseError(f"the {draw_date} draw is #{record['draw_number']}, not #{number}")
         except Exception as exc:
-            if isinstance(exc, NotPosted) and _just_drawn(listed.get(number), now):
+            # Until a draw's results are posted, BCLC answers its date with HTTP 400 or a draw without prizes
+            if isinstance(exc, (FetchError, NotPosted)) and _just_drawn(draw_date, now):
                 report.pending.append(f"{name} draw {number}")  # a later run stores it
             else:
                 report.errors.append(f"{name} draw {number}: {_problem(exc)}")
@@ -166,7 +159,7 @@ def _catch_up(session, game, listing, draws, now, stamp, report, first_run_draws
         if problems:
             report.errors.append(f"{name} draw {number} rejected: {'; '.join(problems)}")
             continue
-        record.update(source="wclc", scraped_at=stamp)
+        record.update(source="bclc", scraped_at=stamp)
         store.merge_draw(draws, record)
         report.added.append((game, number, record["draw_date"]))
         if checkpoint and len(report.added) % CHECKPOINT_EVERY == 0:
@@ -175,9 +168,7 @@ def _catch_up(session, game, listing, draws, now, stamp, report, first_run_draws
 
 
 def _just_drawn(draw_date, now):
-    """Whether a draw on `draw_date` (None if unknown) was held less than POSTING_GRACE ago."""
-    if not draw_date:
-        return False
+    """Whether a draw on `draw_date` was held less than POSTING_GRACE ago."""
     held = datetime.combine(date.fromisoformat(draw_date), model.DRAW_TIME, EASTERN)
     return now - held < POSTING_GRACE
 

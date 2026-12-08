@@ -39,9 +39,9 @@ py -3.13 -m venv .venv
 ```
 
 `scrape.py` exits with status 1 if anything could not be fetched or parsed. The data files
-then keep their last good values and `next.json` lists the errors. One exception: WCLC lists
-each draw about 40 minutes before it posts the prizes, so a listed draw without them is only
-noted, and becomes an error if they are still missing 12 hours after the draw.
+then keep their last good values and `next.json` lists the errors. One exception: a draw's
+results are posted a while after it, so a new draw that can't be fetched yet is only noted, and
+becomes an error if it is still missing 12 hours after the draw.
 
 ## Data
 
@@ -239,11 +239,11 @@ local changes.
 
 | Source | Used for | Notes |
 |---|---|---|
-| [WCLC](https://www.wclc.com) | everything | Server-rendered HTML with national results. Draw breakdowns are keyed by sequential draw number. |
-| [Lottery Canada](https://www.lotterycanada.com) | next-draw info, only if WCLC fails | Prizes rounded to whole dollars, so never used for history. During a WCLC outage on Oct 16, 2026 it listed the previous week's draws with a $0 Gold Ball, so a source listing an older draw than the one already known, or the same draw with an amount missing, is ignored and the last good data kept. |
+| [BCLC](https://www.playnow.com/lottery/winning-numbers) | everything | The JSON service behind PlayNow's results pages, which its robots.txt leaves open: national results with exact prizes, each draw looked up by date, back to 2022. It replaced WCLC in December 2026, when WCLC's site moved to lottospot.ca, whose robots.txt closes its data API to bots. All 506 draws stored from WCLC were fetched again and matched, but for two: 6/49 #4046's Gold Ball prize row says $1M for a $36M gold ball, so the Gold Ball Draw's own record is used, and Lotto Max #1267 shows no MAXPLUS prize won where WCLC showed one (a count nothing here uses). |
+| [Lottery Canada](https://www.lotterycanada.com) | next-draw info, only if BCLC fails | Prizes rounded to whole dollars, so never used for history. During a WCLC outage on Oct 16, 2026 it listed the previous week's draws with a $0 Gold Ball, so a source listing an older draw than the one already known, or the same draw with an amount missing, is ignored and the last good data kept. |
 
-OLG's own site loads its data from a private keyed API, and BCLC/ALC render client-side, so
-none of them is scraped.
+OLG's own site loads its data from a private keyed API, and ALC's renders client-side, so
+neither is scraped.
 
 Etiquette: an identifiable User-Agent, at least 1.5 s between requests to a host, retries
-only on timeouts/429/5xx. A normal run makes 2 requests, plus 1 per new draw.
+only on timeouts/429/5xx. A normal run makes 3 requests, plus 1 per new draw.

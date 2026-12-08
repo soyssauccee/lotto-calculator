@@ -1,12 +1,12 @@
 import pytest
 
 from lottocalc import model, sales
-from lottocalc.sources import wclc
+from lottocalc.sources import bclc
 
 
 def draw(page, game, number):
-    prefix = "wclc_649" if game == model.LOTTO_649 else "wclc_max"
-    return wclc.parse_prize_details(page(f"{prefix}_{number}.html"), game, number)
+    prefix = "bclc_649" if game == model.LOTTO_649 else "bclc_max"
+    return bclc.parse_draw(page(f"{prefix}_{number}.json"), game)
 
 
 # "1 in N" per play, as printed in OLG's odds tables.

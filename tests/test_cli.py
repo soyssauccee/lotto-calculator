@@ -4,13 +4,13 @@ import forecast as forecast_cli
 import recommend
 import scrape
 from lottocalc import store
-from test_scrape import FIXTURES, LISTINGS, NOW, FakeSession
+from test_scrape import FIXTURES, LATEST, NOW, FakeSession
 
 
 def write_data(tmp_path):
     """data/ as a run would leave it: real history through 6/49 #4452 and Lotto Max #1272."""
     draws = store.load_draws(FIXTURES / "draws_history.json")
-    next_doc, _ = scrape.update(FakeSession(LISTINGS), draws, None, NOW)
+    next_doc, _ = scrape.update(FakeSession(LATEST), draws, None, NOW)
     store.write_if_changed(tmp_path / "draws.json", store.dumps_draws(draws))
     store.write_if_changed(tmp_path / "next.json", store.dumps_next(next_doc))
     return next_doc

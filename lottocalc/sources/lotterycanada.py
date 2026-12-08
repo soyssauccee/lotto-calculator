@@ -1,8 +1,8 @@
 """Lottery Canada (lotterycanada.com), the backup source for next-draw info only.
 
-Used only when WCLC fails, and never polled: its robots.txt calls out a bot
+Used only when BCLC fails, and never polled: its robots.txt calls out a bot
 that did. Its prize amounts are rounded to whole dollars, so draw history always
-comes from WCLC, which keeps every draw by number for a later run to fill a gap.
+comes from BCLC, which keeps every draw by date for a later run to fill a gap.
 """
 import re
 from datetime import datetime
@@ -20,7 +20,7 @@ NEXT_URLS = {
 
 
 def parse_next(html, game):
-    """Next-draw info for one game, in the same shape as wclc.parse_next."""
+    """Next-draw info for one game, in the same shape as bclc.parse_next."""
     soup = BeautifulSoup(html, "html.parser")
     section = soup.select_one("section.lx-next[data-draw-at]")
     if section is None:

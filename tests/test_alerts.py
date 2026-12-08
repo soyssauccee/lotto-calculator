@@ -27,7 +27,7 @@ def doc(stamp, errors=(), warnings=(), best=model.LOTTO_MAX, max_value=0.42, g64
 
 
 CLEAN_BEFORE, CLEAN_NOW = doc("2026-09-24T11:17:00Z"), doc("2026-09-24T21:17:00Z")
-BROKEN = ["Lotto 6/49: WCLC results page unavailable, no new draws (HTTP 503)"]
+BROKEN = ["BCLC's newest draws unavailable, so no new draws (HTTP 503)"]
 
 
 def test_clean_run_has_no_problems():
