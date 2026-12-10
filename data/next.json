@@ -1,12 +1,12 @@
 {
-  "scraped_at": "2026-12-10T01:32:31Z",
+  "scraped_at": "2026-12-10T03:45:20Z",
   "lotto649": {
     "draw_number": 4475,
     "draw_date": "2026-12-09",
     "jackpot": 5000000,
     "gold_ball_amount": 18000000,
     "balls_remaining": 26,
-    "source": "bclc",
+    "source": "lotterycanada",
     "forecast": {
       "plays": 3791783,
       "low": 3652941,
@@ -40,7 +40,7 @@
       },
       "price": 3
     },
-    "as_of": "2026-12-10T01:32:31Z"
+    "as_of": "2026-12-10T03:45:20Z"
   },
   "lottomax": {
     "draw_number": 1295,
@@ -82,7 +82,7 @@
       },
       "price": 6
     },
-    "as_of": "2026-12-10T01:32:31Z"
+    "as_of": "2026-12-10T03:45:20Z"
   },
   "recommendation": {
     "play": false,
@@ -103,5 +103,8 @@
     }
   },
   "errors": [],
-  "warnings": []
+  "warnings": [
+    "Lotto 6/49: BCLC next-draw info unavailable (unreadable next-draw info '{\"bonusDraws\":0,\"annuityDetails\":null,\"nextDrawDate\":\"2026-12-12T00:00\",\"six49GPPrize\":null,\"six49GPJackpot\":null,\"six49GPGoldBallsRemaining\":0,\"six49GPWhiteBallsRemaining\":0,\"six49GPStartOfDrawTotalB')",
+    "Lotto 6/49: next draw taken from the backup source, Lottery Canada"
+  ]
 }
