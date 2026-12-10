@@ -1,46 +1,46 @@
 {
-  "scraped_at": "2026-12-10T03:45:20Z",
+  "scraped_at": "2026-12-10T05:37:22Z",
   "lotto649": {
-    "draw_number": 4475,
-    "draw_date": "2026-12-09",
+    "draw_number": 4476,
+    "draw_date": "2026-12-12",
     "jackpot": 5000000,
-    "gold_ball_amount": 18000000,
-    "balls_remaining": 26,
-    "source": "lotterycanada",
+    "gold_ball_amount": 20000000,
+    "balls_remaining": 25,
+    "source": "bclc",
     "forecast": {
-      "plays": 3791783,
-      "low": 3652941,
-      "high": 3927663,
+      "plays": 4073593,
+      "low": 3925719,
+      "high": 4219321,
       "special": false,
       "assumes_no_super_draw": true,
       "backtest_mape": 0.0277,
-      "backtest_draws": 342
+      "backtest_draws": 343
     },
     "value": {
-      "per_dollar": 0.2498,
+      "per_dollar": 0.2474,
       "per_dollar_range": [
-        0.2443,
-        0.2558
+        0.2419,
+        0.2534
       ],
-      "per_dollar_all_prizes": 0.4302,
+      "per_dollar_all_prizes": 0.4282,
       "per_dollar_all_prizes_range": [
-        0.4248,
-        0.436
+        0.4228,
+        0.4339
       ],
       "parts": {
-        "gold_ball": 0.1454,
-        "classic_jackpot": 0.1044,
+        "gold_ball": 0.144,
+        "classic_jackpot": 0.1034,
         "super_draw": 0.0,
-        "lower_tiers": 0.1804
+        "lower_tiers": 0.1807
       },
       "odds_one_in": {
-        "jackpot": 98586358,
+        "jackpot": 101839825,
         "classic_jackpot": 13983816,
-        "million_plus": 2982943
+        "million_plus": 3154626
       },
       "price": 3
     },
-    "as_of": "2026-12-10T03:45:20Z"
+    "as_of": "2026-12-10T05:37:22Z"
   },
   "lottomax": {
     "draw_number": 1295,
@@ -82,7 +82,7 @@
       },
       "price": 6
     },
-    "as_of": "2026-12-10T03:45:20Z"
+    "as_of": "2026-12-10T05:37:22Z"
   },
   "recommendation": {
     "play": false,
@@ -90,21 +90,18 @@
     "top_prizes": {
       "game": "lottomax",
       "per_dollar": 0.3613,
-      "runner_up_per_dollar": 0.2498,
-      "margin": 0.1115,
+      "runner_up_per_dollar": 0.2474,
+      "margin": 0.1139,
       "close_call": false
     },
     "all_prizes": {
       "game": "lottomax",
       "per_dollar": 0.5578,
-      "runner_up_per_dollar": 0.4302,
-      "margin": 0.1276,
+      "runner_up_per_dollar": 0.4282,
+      "margin": 0.1296,
       "close_call": false
     }
   },
   "errors": [],
-  "warnings": [
-    "Lotto 6/49: BCLC next-draw info unavailable (unreadable next-draw info '{\"bonusDraws\":0,\"annuityDetails\":null,\"nextDrawDate\":\"2026-12-12T00:00\",\"six49GPPrize\":null,\"six49GPJackpot\":null,\"six49GPGoldBallsRemaining\":0,\"six49GPWhiteBallsRemaining\":0,\"six49GPStartOfDrawTotalB')",
-    "Lotto 6/49: next draw taken from the backup source, Lottery Canada"
-  ]
+  "warnings": []
 }
