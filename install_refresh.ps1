@@ -12,7 +12,8 @@ if (-not (Test-Path $clone)) {
     git -C $clone config user.name 'lotto-updater'
     git -C $clone config user.email (git -C $repo config user.email)
     foreach ($helper in git -C $repo config --get-all credential.https://github.com.helper) {
-        git -C $clone config --add credential.https://github.com.helper "$helper"
+        # The first one is empty (it switches off Git's own sign-in window), which needs '""' here.
+        git -C $clone config --add credential.https://github.com.helper $(if ($helper) { $helper } else { '""' })
     }
 }
 
