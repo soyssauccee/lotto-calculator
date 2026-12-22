@@ -30,7 +30,7 @@ BACKFILL_DELAY = 2.0  # seconds between requests during a backfill
 POSTING_GRACE = timedelta(hours=12)
 # BCLC has refused GitHub's servers since December 22, 2026, and refresh.py fetches from a home
 # PC. A refused run leaves data this recent as it is, so it can't mark what the PC got as stale.
-RECENT = timedelta(hours=30)
+RECENT = timedelta(hours=48)
 REFUSED = 3  # exit status then
 
 

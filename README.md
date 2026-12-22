@@ -226,17 +226,17 @@ all in, or at noon the next day.
 ### Fetching from a home PC
 
 BCLC has refused GitHub's servers since December 22, 2026, so `refresh.py` fetches the data on a
-home PC instead. `install_refresh.ps1` sets it up: a scheduled task that runs it every 10 minutes
-while the PC is on, in its own clone of the repo (`Lotto Updater`, next to this folder), without a
-window. The clone follows `main`, so it always runs the code that is there. A run ends without any
-request unless something is due: data over 6 hours old, a stale game, or a draw that is over and
-whose results aren't in yet. It pushes `data/`, which redeploys the page and starts
-`.github/workflows/alert.yml` for the alerts. After a failure it waits an hour. `refresh.log` in
-the clone says what it did.
+home PC instead. `install_refresh.ps1` sets it up: a scheduled task that runs it once each time the
+PC starts (2 minutes after signing in), in its own clone of the repo (`Lotto Updater`, next to this
+folder), without a window. The clone follows `main`, so it always runs the code that is there. It
+makes 3 requests, plus 1 per new draw, and takes about 5 seconds and 50 MB. It pushes `data/`, which
+redeploys the page and starts `.github/workflows/alert.yml` for the alerts, so a draw's results
+arrive with the first start of the PC after they're posted. `refresh.log` in the clone says what
+it did.
 
 The workflows above keep running as they are, so they take over again by themselves if BCLC lets
-GitHub in. While refused, they leave data under 30 hours old alone; past that (the PC has been off
-for over a day) they record the errors, which sends a data-problem alert.
+GitHub in. While refused, they leave data under 48 hours old alone; past that (the PC hasn't been
+started for two days) they record the errors, which sends a data-problem alert.
 
 ### Alerts
 

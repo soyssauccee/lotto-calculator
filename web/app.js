@@ -186,7 +186,7 @@ function verdictHtml(next, basis) {
   const over = Object.keys(GAMES).find((g) => next[g] && isOver(next[g]));
   if (over || !rec) {
     const message = over
-      ? `${GAMES[over].name}'s ${dayText(next[over].draw_date)} draw is over. The next pick comes with its results and the next jackpot, usually by 2 AM Eastern.`
+      ? `${GAMES[over].name}'s ${dayText(next[over].draw_date)} draw is over. The next pick comes once its results and the next jackpot are in.`
       : "Not enough data to compare the games yet.";
     return `<p class="kicker">Recommendation</p><p class="verdict-sub">${esc(message)}</p>`;
   }

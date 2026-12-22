@@ -1,5 +1,5 @@
 # Sets up refresh.py on this PC: a clone of the repo just for it, and a scheduled task that runs
-# it every 10 minutes while you're signed in, without a window. Run again to repair either.
+# it once each time you sign in after starting the PC, without a window. Run again to repair either.
 # To remove: Unregister-ScheduledTask 'Lotto Updater', then delete the clone's folder.
 $ErrorActionPreference = 'Stop'
 $repo = $PSScriptRoot
@@ -17,12 +17,15 @@ if (-not (Test-Path $clone)) {
     }
 }
 
+$trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+$trigger.Delay = 'PT2M'  # stay out of the way while everything else starts
+
 $task = @{
     TaskName    = 'Lotto Updater'
     Description = 'Fetches new lottery data from BCLC and pushes it to GitHub (refresh.py in the lotto-calculator repo).'
     # A headless console: a hidden window would still flash up Windows Terminal.
     Action      = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless `"$python`" refresh.py" -WorkingDirectory $clone
-    Trigger     = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 10)
-    Settings    = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+    Trigger     = $trigger
+    Settings    = New-ScheduledTaskSettingsSet -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
 }
 Register-ScheduledTask @task -Force | Select-Object TaskName, State

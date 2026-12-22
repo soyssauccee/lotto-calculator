@@ -4,4 +4,3 @@ __pycache__/
 .claude/
 *.tmp
 refresh.log
-refresh.failed

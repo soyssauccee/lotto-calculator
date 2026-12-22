@@ -332,10 +332,10 @@ def test_a_refused_run_leaves_recent_data_alone(tmp_path, monkeypatch):
 
     monkeypatch.setattr(scrape, "PoliteSession", Refused)
     path = tmp_path / "next.json"
-    path.write_text(json.dumps(previous(hours=29)), encoding="utf-8")
+    path.write_text(json.dumps(previous(hours=47)), encoding="utf-8")
     before = path.read_bytes()
     assert scrape.main(["--data-dir", str(tmp_path)]) == scrape.REFUSED and path.read_bytes() == before
-    path.write_text(json.dumps(previous(hours=31)), encoding="utf-8")
+    path.write_text(json.dumps(previous(hours=49)), encoding="utf-8")
     assert scrape.main(["--data-dir", str(tmp_path)]) == 1  # by now it's a problem to report
     assert json.loads(path.read_text(encoding="utf-8"))[model.LOTTO_MAX]["stale"]
 
