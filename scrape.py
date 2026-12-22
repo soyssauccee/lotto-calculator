@@ -28,6 +28,10 @@ BACKFILL_DELAY = 2.0  # seconds between requests during a backfill
 # A draw's prizes and the next jackpot are posted 1.5 to 3.5 hours after it. Until this long
 # after the draw they are waited for; missing ones are an error only then.
 POSTING_GRACE = timedelta(hours=12)
+# BCLC has refused GitHub's servers since December 22, 2026, and refresh.py fetches from a home
+# PC. A refused run leaves data this recent as it is, so it can't mark what the PC got as stale.
+RECENT = timedelta(hours=30)
+REFUSED = 3  # exit status then
 
 
 @dataclass
@@ -240,6 +244,12 @@ def summarize(next_doc, report, requests_made):
     return "\n".join(lines)
 
 
+def _is_recent(next_doc, now):
+    """Whether both games were last read less than RECENT ago."""
+    games = [(next_doc or {}).get(game) for game in model.GAMES]
+    return all(info and now - datetime.fromisoformat(info["as_of"]) < RECENT for info in games)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Refresh next.json and draws.json from BCLC's lottery results.")
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR, help="folder with draws.json and next.json")
@@ -256,11 +266,12 @@ def main(argv=None):
         if not args.dry_run:
             store.write_if_changed(draws_path, store.dumps_draws(partial))
 
-    next_doc, report = update(
-        session, draws, store.load_json(next_path), datetime.now(timezone.utc),
-        backfill=args.backfill, checkpoint=checkpoint,
-    )
+    now, previous = datetime.now(timezone.utc), store.load_json(next_path)
+    next_doc, report = update(session, draws, previous, now, backfill=args.backfill, checkpoint=checkpoint)
     print(summarize(next_doc, report, session.requests_made))
+    if any("HTTP 403" in e for e in report.errors) and _is_recent(previous, now):
+        print("BCLC refuses requests from here; left the data as it was, since it's recent.")
+        return REFUSED
     if not args.dry_run:
         store.write_if_changed(draws_path, store.dumps_draws(draws))
         store.write_if_changed(next_path, store.dumps_next(next_doc))

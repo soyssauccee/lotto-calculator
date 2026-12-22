@@ -1,0 +1,27 @@
+# Sets up refresh.py on this PC: a clone of the repo just for it, and a scheduled task that runs
+# it every 10 minutes while you're signed in, without a window. Run again to repair either.
+# To remove: Unregister-ScheduledTask 'Lotto Updater', then delete the clone's folder.
+$ErrorActionPreference = 'Stop'
+$repo = $PSScriptRoot
+$clone = Join-Path (Split-Path $repo) 'Lotto Updater'
+$python = Join-Path $repo '.venv\Scripts\python.exe'
+
+if (-not (Test-Path $clone)) {
+    git clone --quiet (git -C $repo remote get-url origin) $clone
+    # Push the way the main checkout does, under a name that tells these commits apart.
+    git -C $clone config user.name 'lotto-updater'
+    git -C $clone config user.email (git -C $repo config user.email)
+    foreach ($helper in git -C $repo config --get-all credential.https://github.com.helper) {
+        git -C $clone config --add credential.https://github.com.helper "$helper"
+    }
+}
+
+$task = @{
+    TaskName    = 'Lotto Updater'
+    Description = 'Fetches new lottery data from BCLC and pushes it to GitHub (refresh.py in the lotto-calculator repo).'
+    # A headless console: a hidden window would still flash up Windows Terminal.
+    Action      = New-ScheduledTaskAction -Execute 'conhost.exe' -Argument "--headless `"$python`" refresh.py" -WorkingDirectory $clone
+    Trigger     = New-ScheduledTaskTrigger -Once -At (Get-Date) -RepetitionInterval (New-TimeSpan -Minutes 10)
+    Settings    = New-ScheduledTaskSettingsSet -StartWhenAvailable -ExecutionTimeLimit (New-TimeSpan -Minutes 10)
+}
+Register-ScheduledTask @task -Force | Select-Object TaskName, State

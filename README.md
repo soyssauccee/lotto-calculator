@@ -223,7 +223,24 @@ runs at once when started that way. It stops when the night's results and next j
 all in, or at noon the next day.
 `.github/workflows/tests.yml` runs the test suite on every push that changes code.
 
-After each Scrape run, `alert.py` sends these alerts:
+### Fetching from a home PC
+
+BCLC has refused GitHub's servers since December 22, 2026, so `refresh.py` fetches the data on a
+home PC instead. `install_refresh.ps1` sets it up: a scheduled task that runs it every 10 minutes
+while the PC is on, in its own clone of the repo (`Lotto Updater`, next to this folder), without a
+window. The clone follows `main`, so it always runs the code that is there. A run ends without any
+request unless something is due: data over 6 hours old, a stale game, or a draw that is over and
+whose results aren't in yet. It pushes `data/`, which redeploys the page and starts
+`.github/workflows/alert.yml` for the alerts. After a failure it waits an hour. `refresh.log` in
+the clone says what it did.
+
+The workflows above keep running as they are, so they take over again by themselves if BCLC lets
+GitHub in. While refused, they leave data under 30 hours old alone; past that (the PC has been off
+for over a day) they record the errors, which sends a data-problem alert.
+
+### Alerts
+
+After each Scrape run, and each push of data from the home PC, `alert.py` sends these alerts:
 
 - **Data problems.** Errors or a crash. A crash opens a
   `data-problem` issue straight away; other problems do once they last two runs in a row, so
@@ -241,7 +258,7 @@ After each Scrape run, `alert.py` sends these alerts:
   they are posted as comments on a `value-alert` issue. With ntfy set up, opening and closing a
   `data-problem` issue is pushed to the phone too.
 
-The workflow commits to `main` several times a day, so run `git pull --rebase` before pushing
+Data is committed to `main` several times a day, so run `git pull --rebase` before pushing
 local changes.
 
 ## Sources
@@ -257,9 +274,8 @@ from a closed path, and the terms of the independent results sites forbid extrac
 When BCLC can't be read, the last good data stays up, marked as stale.
 
 On December 22, 2026, BCLC's firewall began refusing GitHub's servers (HTTP 403 in all 6 probe
-runs), while the same requests from a home connection still worked. Until that lifts,
-scheduled runs fail with a data-problem alert, and the data is refreshed by running `scrape.py`
-at home and pushing `data/`, which redeploys the page.
+runs), while the same requests from a home connection still worked. A home PC does the fetching
+since then; see "Fetching from a home PC" above.
 
 Etiquette: an identifiable User-Agent, at least 1.5 s between requests to a host, retries
 only on timeouts/429/5xx. A normal run makes 3 requests, plus 1 per new draw.

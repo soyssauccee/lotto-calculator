@@ -1,6 +1,8 @@
 name: Scrape
 
-# Keeps data/ current without anyone's PC: scrape, commit, redeploy the page, alert.
+# Keeps data/ current: scrape, commit, redeploy the page, alert. While BCLC refuses GitHub's
+# servers (since December 22, 2026) refresh.py does it from a home PC, and these runs only
+# step in with a data-problem alert once the data is over 30 hours old.
 # Cron times are UTC. Draws are at 10:30 PM Eastern (02:30 UTC in summer, 03:30 in winter).
 on:
   schedule:
@@ -35,11 +37,12 @@ jobs:
       - run: pip install -r requirements.txt
 
       - name: Scrape
+        id: scrape
         run: |
           cp data/next.json "$RUNNER_TEMP/previous-next.json"
           set +e
           python scrape.py 2>&1 | tee "$RUNNER_TEMP/scrape.log"
-          echo "Exit status ${PIPESTATUS[0]}"
+          echo "status=${PIPESTATUS[0]}" | tee -a "$GITHUB_OUTPUT"
           { echo '```'; cat "$RUNNER_TEMP/scrape.log"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Commit data
@@ -56,6 +59,7 @@ jobs:
           exit 1
 
       - name: Alerts
+        if: steps.scrape.outputs.status != '3'  # refused, and nothing was written
         env:
           GITHUB_TOKEN: ${{ github.token }}
           NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}

@@ -96,7 +96,7 @@ def read_state():
 
 
 def git(*args):
-    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, text=True).stdout.strip()
+    return subprocess.run(["git", *args], cwd=ROOT, check=True, capture_output=True, encoding="utf-8").stdout.strip()
 
 
 def sync():
@@ -111,7 +111,7 @@ def found_news():
     result = subprocess.run([sys.executable, "scrape.py"], cwd=ROOT, capture_output=True, text=True)
     print(result.stdout.strip() or result.stderr.strip(), flush=True)
     if "HTTP 403" in result.stdout:  # as on 2026-12-22: asking all night won't change it
-        say("BCLC refuses requests from this server; leaving it to the scheduled Scrape runs.")
+        say("BCLC refuses requests from this server; leaving it to refresh.py on the home PC.")
         sys.exit(0)
     try:
         return result.returncode == 0 and is_news(before, read_data())

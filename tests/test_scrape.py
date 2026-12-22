@@ -319,6 +319,27 @@ def test_main_updates_both_files_for_the_latest_draw(tmp_path, monkeypatch):
     assert draws_path.read_bytes() == before
 
 
+def test_a_refused_run_leaves_recent_data_alone(tmp_path, monkeypatch):
+    class Refused:
+        requests_made = 3
+
+        def get(self, url):
+            raise scrape.FetchError(f"{url}: HTTP 403")
+
+    def previous(hours):
+        read = datetime.now(timezone.utc) - timedelta(hours=hours)
+        return scrape.update(FakeSession(LATEST), store.load_draws(FIXTURES / "draws_history.json"), None, read)[0]
+
+    monkeypatch.setattr(scrape, "PoliteSession", Refused)
+    path = tmp_path / "next.json"
+    path.write_text(json.dumps(previous(hours=29)), encoding="utf-8")
+    before = path.read_bytes()
+    assert scrape.main(["--data-dir", str(tmp_path)]) == scrape.REFUSED and path.read_bytes() == before
+    path.write_text(json.dumps(previous(hours=31)), encoding="utf-8")
+    assert scrape.main(["--data-dir", str(tmp_path)]) == 1  # by now it's a problem to report
+    assert json.loads(path.read_text(encoding="utf-8"))[model.LOTTO_MAX]["stale"]
+
+
 def test_dry_run_writes_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(scrape, "PoliteSession", lambda: FakeSession(LATEST | DETAILS))
     scrape.main(["--data-dir", str(tmp_path), "--dry-run"])

@@ -1,0 +1,34 @@
+name: Alerts
+
+# Sends the alerts for data pushed from the home PC (refresh.py). The Scrape workflow sends its
+# own, and its commits don't start this one: pushes made with GITHUB_TOKEN start no workflows.
+on:
+  push:
+    branches: [main]
+    paths: [data/next.json]
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  alert:
+    runs-on: ubuntu-24.04  # pinned: unattended jobs shouldn't change OS under us
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # to read next.json as it was before the push
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Alerts
+        env:
+          BEFORE: ${{ github.event.before }}
+          GITHUB_TOKEN: ${{ github.token }}
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          git show "$BEFORE:data/next.json" > "$RUNNER_TEMP/previous-next.json"
+          python alert.py --previous "$RUNNER_TEMP/previous-next.json"
