@@ -17,7 +17,7 @@ DATA_DIR = Path(__file__).resolve().parent / "data"
 def report(game, draws, upcoming):
     name = model.GAME_NAMES[game]
     predictions = forecast.backtest(game, draws)
-    if len(predictions) < forecast.MIN_REGIME_ERRORS:
+    if len(predictions) < forecast.RANGE_ERRORS:
         return f"{name}: not enough history to backtest ({len(predictions)} predictions)"
     stats = forecast.accuracy(predictions)
     worst = stats["worst"]

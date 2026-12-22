@@ -39,9 +39,13 @@ py -3.13 -m venv .venv
 ```
 
 `scrape.py` exits with status 1 if anything could not be fetched or parsed. The data files
-then keep their last good values and `next.json` lists the errors. One exception: a draw's
-results are posted a while after it, so a new draw that can't be fetched yet is only noted, and
-becomes an error if it is still missing 12 hours after the draw.
+then keep their last good values and `next.json` lists the errors.
+
+A draw's results and the next jackpot are posted 1.5 to 3.5 hours after it, not always together.
+BCLC's listing can't be used in between: it moves on to the next date before the draw is even
+held, still with the old jackpot, and then shows no jackpot at all. So `next.json` keeps the
+finished draw until both are in, and each draw makes one change, with all of it. What is being
+waited for is only noted, and becomes an error if it is still missing 12 hours after the draw.
 
 ## Data
 
@@ -55,7 +59,7 @@ becomes an error if it is still missing 12 hours after the draw.
 | `maxmillions_count`, `maxplus_count`, `maxplus_prize` | Lotto Max extra prizes |
 | `forecast` | predicted `plays` with an 80% range (`low`–`high`), and the model's backtest error |
 | `value` | expected payout per $1 in big prizes (`per_dollar`, with a range from the sales forecast), with all prizes (`per_dollar_all_prizes`), the parts, and the odds per play |
-| `source`, `as_of` | where and when it was read; `stale: true` if every source failed |
+| `as_of` | when it was read; `stale: true` if BCLC couldn't be read since |
 
 Top-level `recommendation` says whether either game is worth playing (`play`, which is false when
 both are under `min_per_dollar`, $0.40 in big prizes). It also names the better buy on big prizes
@@ -105,12 +109,16 @@ run (6/49 sold more than forecast 5 draws in a row, by up to 8.9%); the full las
 or better over the whole history (2.7% vs 2.8% average error).
 
 Walk-forward backtest, where each draw is predicted only from the draws before it (as of
-October 15, 2026):
+December 22, 2026):
 
 | | Draws | Avg error | Median | Within ±15% | 80% range held |
 |---|---|---|---|---|---|
-| Lotto 6/49 | 327 | 2.7% | 1.9% | 98.5% | 82% |
-| Lotto Max | 37 | 2.1% | 1.6% | 100% | 65% |
+| Lotto 6/49 | 346 | 2.8% | 1.9% | 98.6% | 77% |
+| Lotto Max | 56 | 3.4% | 2.2% | 98.2% | 78% |
+
+The 80% range is sized by the latest 20 errors in similar draws, taken as normally distributed.
+It used every past error until December 2026, by when Lotto Max's sales had become harder to
+predict and its range held only 61% of the time.
 
 6/49 errors are larger on special draws (4.6% with ≤5 balls, a Super Draw or the holidays,
 vs 2.4% otherwise), so those draws get their own, wider range. Upcoming Super Draws are not
@@ -205,10 +213,11 @@ redeploys the page. Times are UTC in the file:
 GitHub often starts scheduled runs hours late, so those can't be relied on to catch a draw
 the same night (here they have started 0.5 to 7 hours late, and some never ran).
 `.github/workflows/draw-watch.yml` covers that. It is scheduled four times each draw day,
-from midday on, and the first run to start keeps watch while later ones see it and exit.
+from midday on, and every scheduled Scrape run starts it too, since GitHub has skipped all four
+(Dec 11 and 15, 2026). The first run to start keeps watch while later ones see it and exit.
 `watch.py` sleeps until just after the draw; since a job can only run for 6 hours, it hands
 over to a fresh run before then, started by dispatch, which begins at once. After the draw
-it checks the lottery sites every 10 minutes, and as soon as anything is new (the results
+it checks BCLC every 10 minutes, and as soon as anything is new (the results
 or the next jackpot, not just a fresh timestamp) it starts the Scrape workflow, which also
 runs at once when started that way. It stops when the night's results and next jackpots are
 all in, or at noon the next day.
@@ -216,7 +225,7 @@ all in, or at noon the next day.
 
 After each Scrape run, `alert.py` sends these alerts:
 
-- **Data problems.** Errors, a fallback to the backup source, or a crash. A crash opens a
+- **Data problems.** Errors or a crash. A crash opens a
   `data-problem` issue straight away; other problems do once they last two runs in a row, so
   one network blip doesn't send anything. GitHub emails the issue to the owner, and the issue
   closes itself when a run comes back clean.
@@ -240,10 +249,17 @@ local changes.
 | Source | Used for | Notes |
 |---|---|---|
 | [BCLC](https://www.playnow.com/lottery/winning-numbers) | everything | The JSON service behind PlayNow's results pages, which its robots.txt leaves open: national results with exact prizes, each draw looked up by date, back to 2022. It replaced WCLC in December 2026, when WCLC's site moved to lottospot.ca, whose robots.txt closes its data API to bots. All 506 draws stored from WCLC were fetched again and matched, but for two: 6/49 #4046's Gold Ball prize row says $1M for a $36M gold ball, so the Gold Ball Draw's own record is used, and Lotto Max #1267 shows no MAXPLUS prize won where WCLC showed one (a count nothing here uses). |
-| [Lottery Canada](https://www.lotterycanada.com) | next-draw info, only if BCLC fails | Prizes rounded to whole dollars, so never used for history. During a WCLC outage on Oct 16, 2026 it listed the previous week's draws with a $0 Gold Ball, so a source listing an older draw than the one already known, or the same draw with an amount missing, is ignored and the last good data kept. |
 
-OLG's own site loads its data from a private keyed API, and ALC's renders client-side, so
-neither is scraped.
+There is no backup source. Lottery Canada was one until December 2026, when its data stopped at
+the Dec 8 draw. The others can't be used: OLG's site loads its data from a private keyed API,
+LottoSpot's and ALC's robots.txt close their data to bots, Loto-Québec's data loads in the browser
+from a closed path, and the terms of the independent results sites forbid extracting their data.
+When BCLC can't be read, the last good data stays up, marked as stale.
+
+On December 22, 2026, BCLC's firewall began refusing GitHub's servers (HTTP 403 in all 6 probe
+runs), while the same requests from a home connection in Ontario still worked. Until that lifts,
+scheduled runs fail with a data-problem alert, and the data is refreshed by running `scrape.py`
+at home and pushing `data/`, which redeploys the page.
 
 Etiquette: an identifiable User-Agent, at least 1.5 s between requests to a host, retries
 only on timeouts/429/5xx. A normal run makes 3 requests, plus 1 per new draw.

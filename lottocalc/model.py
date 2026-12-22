@@ -1,5 +1,4 @@
 """Game rules shared by every source, and the checks that catch parser drift."""
-import re
 from datetime import date, time, timedelta
 
 LOTTO_649 = "lotto649"
@@ -29,22 +28,11 @@ WHITE_BALL_PRIZE = 1_000_000
 GOLD_BALL_FIRST_DRAW = 4033  # 2022-09-14
 
 LOTTO_MAX_JACKPOT_RANGE = (10_000_000, 90_000_000)
-MAXMILLIONS_FROM = 50_000_000  # MAXMILLIONS prizes are offered at or above this jackpot
 MAXPLUS_TRANCHE = 1_000_000  # at least one MAXPLUS prize per $1M of jackpot
 LOTTO_MAX_752_FIRST_DRAW = 1226  # 2026-04-14, first 7/52 $6 draw
 
 # First draw of each game's current format; older draws have other odds and prices.
 FORMAT_FIRST_DRAW = {LOTTO_649: GOLD_BALL_FIRST_DRAW, LOTTO_MAX: LOTTO_MAX_752_FIRST_DRAW}
-
-_TIER_LABEL = re.compile(r"^(\d)\s*of\s*(\d)\s*(\+\s*bonus)?$", re.IGNORECASE)
-
-
-def tier_key(label):
-    """'5 of 6 + Bonus' -> '5/6+B'; None when label is not a prize category."""
-    match = _TIER_LABEL.match(label.strip())
-    if not match:
-        return None
-    return f"{match[1]}/{match[2]}" + ("+B" if match[3] else "")
 
 
 def balls_for_jackpot(jackpot):
@@ -54,13 +42,6 @@ def balls_for_jackpot(jackpot):
     if remainder or not 1 <= balls <= GOLD_BALL_BALLS:
         return None
     return balls
-
-
-def expected_maxmillions(jackpot):
-    """MAXMILLIONS prizes ILC has offered at this jackpot: 2 more per $5M from $50M (50→2 ... 70→10)."""
-    if jackpot < MAXMILLIONS_FROM:
-        return 0
-    return 2 * ((jackpot - MAXMILLIONS_FROM) // 5_000_000 + 1)
 
 
 def draws_between(game, after, until):
@@ -184,39 +165,20 @@ def check_draw(record):
 
 
 def check_next(game, info):
-    """(errors, warnings) for next-draw info. Fills in what the rules imply when a source omits it:
-    6/49 balls remaining from the jackpot, Lotto Max MAXPLUS and MAXMILLIONS counts from the jackpot."""
-    name, errors, warnings = GAME_NAMES[game], [], []
-    if not info.get("draw_date"):
-        errors.append(f"{name}: next draw date missing")
+    """Warnings for next-draw info that doesn't fit the game's rules."""
+    name, warnings = GAME_NAMES[game], []
     if game == LOTTO_649:
-        amount = info.get("gold_ball_amount")
-        if not amount:
-            errors.append(f"{name}: next Gold Ball jackpot missing")
-            return errors, warnings
-        ladder = balls_for_jackpot(amount)
-        if info.get("balls_remaining") is None:
-            info["balls_remaining"] = ladder
-            warnings.append(f"{name}: balls remaining not shown; derived {ladder} from the jackpot")
-        elif info["balls_remaining"] != ladder:
+        amount, balls = info["gold_ball_amount"], info["balls_remaining"]
+        if balls != balls_for_jackpot(amount):
             warnings.append(
-                f"{name}: {info['balls_remaining']} balls remaining doesn't match "
-                f"the ${amount:,} jackpot (expected {ladder})"
+                f"{name}: {balls} balls remaining doesn't match "
+                f"the ${amount:,} jackpot (expected {balls_for_jackpot(amount)})"
             )
     else:
-        jackpot = info.get("jackpot")
-        if not jackpot:
-            errors.append(f"{name}: next jackpot missing")
-            return errors, warnings
+        jackpot, maxplus = info["jackpot"], info["maxplus_count"]
         low, high = LOTTO_MAX_JACKPOT_RANGE
         if not low <= jackpot <= high:
             warnings.append(f"{name}: next jackpot ${jackpot:,} is outside the usual range")
-        if info.get("maxplus_count") is None:
-            info["maxplus_count"], info["maxplus_prize"] = jackpot // MAXPLUS_TRANCHE, 100_000
-            warnings.append(f"{name}: MAXPLUS prizes not shown; assumed {info['maxplus_count']} x $100,000")
-        elif info["maxplus_count"] < jackpot // MAXPLUS_TRANCHE:
-            warnings.append(f"{name}: only {info['maxplus_count']} MAXPLUS prizes for a ${jackpot:,} jackpot")
-        if info.get("maxmillions_count") is None:
-            info["maxmillions_count"] = expected_maxmillions(jackpot)
-            warnings.append(f"{name}: MAXMILLIONS count not shown; assumed {info['maxmillions_count']} from the jackpot")
-    return errors, warnings
+        if maxplus < jackpot // MAXPLUS_TRANCHE:
+            warnings.append(f"{name}: only {maxplus} MAXPLUS prizes for a ${jackpot:,} jackpot")
+    return warnings

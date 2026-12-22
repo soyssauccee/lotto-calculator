@@ -6,19 +6,13 @@ from datetime import date
 
 from . import model
 
-# Warnings that mean a source is degrading even though the data is still current.
-DEGRADED_MARKERS = ("backup source", "unreadable")
 CRASHED = "The scraper stopped before writing new data. The run log has the details."
 WHOLE_TICKET_ALERT = 0.55  # whole-ticket value per $1 that sends an alert; matches WHOLE_TICKET_MINIMUM in web/app.js
 
 
 def problems(doc):
-    """Errors and source-degradation warnings recorded in a next.json."""
-    if not doc:
-        return []
-    found = list(doc.get("errors") or [])
-    found += [w for w in doc.get("warnings") or [] if any(marker in w for marker in DEGRADED_MARKERS)]
-    return found
+    """Errors recorded in a next.json."""
+    return list((doc or {}).get("errors") or [])
 
 
 def run_problems(previous, current):
@@ -44,9 +38,8 @@ def verdict(doc):
 
 
 def finished_draws(previous, current):
-    """Games whose next draw moved on between the two: a draw was held and the next jackpot is
-    posted. While a jackpot isn't posted yet the draw number is missing, so that counts once
-    the number appears."""
+    """Games whose next draw moved on between the two. The scraper keeps a finished draw listed
+    until its results and the next jackpot are both in, so this is when the outcome is known."""
     games = []
     for game in model.GAMES:
         before, now = previous.get(game), current.get(game) or {}

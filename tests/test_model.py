@@ -7,21 +7,6 @@ from lottocalc.sources import bclc
 
 
 @pytest.mark.parametrize(
-    "label, key",
-    [
-        ("6 of 6", "6/6"),
-        ("5 of 6 + Bonus", "5/6+B"),
-        ("3 of 7+Bonus", "3/7+B"),
-        (" 2 of 6 ", "2/6"),
-        ("Last 4 digits", None),
-        ("All 7 digits", None),
-    ],
-)
-def test_tier_key(label, key):
-    assert model.tier_key(label) == key
-
-
-@pytest.mark.parametrize(
     "jackpot, balls",
     [(10_000_000, 30), (32_000_000, 19), (68_000_000, 1), (11_000_000, None), (70_000_000, None), (8_000_000, None)],
 )
@@ -113,32 +98,14 @@ def test_check_draw_catches_parser_drift(page):
     assert any("3/6" in p for p in problems)
 
 
-def test_check_next_derives_missing_balls():
-    info = {"draw_date": "2026-09-23", "gold_ball_amount": 12_000_000, "balls_remaining": None}
-    errors, warnings = model.check_next(model.LOTTO_649, info)
-    assert errors == [] and info["balls_remaining"] == 29 and warnings
-
-
 def test_check_next_flags_balls_that_dont_match_the_jackpot():
-    info = {"draw_date": "2026-09-23", "gold_ball_amount": 12_000_000, "balls_remaining": 30}
-    errors, warnings = model.check_next(model.LOTTO_649, info)
-    assert errors == [] and "expected 29" in warnings[0]
+    info = {"draw_date": "2026-09-23", "gold_ball_amount": 12_000_000, "balls_remaining": 29}
+    assert model.check_next(model.LOTTO_649, info) == []
+    assert "expected 29" in model.check_next(model.LOTTO_649, dict(info, balls_remaining=30))[0]
 
 
-@pytest.mark.parametrize(
-    "jackpot, count", [(45_000_000, 0), (50_000_000, 2), (55_000_000, 4), (60_000_000, 6), (70_000_000, 10)]
-)
-def test_expected_maxmillions_follows_the_observed_rule(jackpot, count):
-    assert model.expected_maxmillions(jackpot) == count
-
-
-def test_check_next_fills_lotto_max_extras_a_source_left_out():
-    info = {"draw_date": "2026-09-25", "jackpot": 60_000_000, "maxmillions_count": None, "maxplus_count": None}
-    errors, warnings = model.check_next(model.LOTTO_MAX, info)
-    assert errors == [] and len(warnings) == 2
-    assert (info["maxmillions_count"], info["maxplus_count"], info["maxplus_prize"]) == (6, 60, 100_000)
-
-
-def test_check_next_requires_a_jackpot():
-    errors, _ = model.check_next(model.LOTTO_MAX, {"draw_date": "2026-09-25", "jackpot": None})
-    assert errors
+def test_check_next_flags_an_odd_lotto_max_listing():
+    info = {"draw_date": "2026-09-25", "jackpot": 60_000_000, "maxmillions_count": 6, "maxplus_count": 60}
+    assert model.check_next(model.LOTTO_MAX, info) == []
+    warnings = model.check_next(model.LOTTO_MAX, dict(info, jackpot=600_000_000))
+    assert "outside the usual range" in warnings[0] and "only 60 MAXPLUS" in warnings[1]

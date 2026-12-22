@@ -6,12 +6,13 @@
 GitHub starts scheduled workflows anywhere from minutes to hours late, and sometimes
 skips them, so no single scheduled run can be counted on to be there at draw time.
 Instead, the Draw watch workflow is scheduled several times on draw days, well ahead of
-the 10:30 PM Eastern draw, and the first run to start keeps watch:
+the 10:30 PM Eastern draw, and started by every scheduled Scrape run too (on Dec 11 and 15,
+2026 GitHub skipped all of a draw day's Draw watch runs). The first run to start keeps watch:
 
 - It sleeps until just after draw time. A job can only run for 6 hours, so when the draw
   is further off than that, the run hands over before its time is up by starting a fresh
   run of the workflow (runs started that way begin at once) and exits.
-- After the draw it scrapes every POLL_EVERY. When the lottery sites have something new
+- After the draw it scrapes every POLL_EVERY. When BCLC has something new
   (not just a fresh timestamp), it starts the Scrape workflow, which commits the data,
   redeploys the page and sends alerts, and waits for it.
 - It stops once the night's results and next jackpots are all stored, or at noon the
@@ -40,12 +41,12 @@ DATA_DIR = ROOT / "data"
 EASTERN = ZoneInfo("America/Toronto")
 FIRST_LOOK = timedelta(minutes=15)  # after the draw
 GIVE_UP = clock(12, 0)  # the next day, Eastern
-MAX_LEAD = timedelta(hours=14)  # don't start watching a draw further off than this
+MAX_LEAD = timedelta(hours=17)  # don't start watching a draw further off than this; covers a 7 AM start
 POLL_EVERY = timedelta(minutes=10)
 RUN_BUDGET = timedelta(hours=5, minutes=30)  # then hand over; the job's timeout is 6 hours
 SCRAPE_WAIT = timedelta(minutes=15)  # longest to wait for a Scrape run to finish
-# Fields whose changes aren't news: the timestamps change on every scrape, and warnings (like
-# "the draw has passed" while its results are pending) change nothing on the page.
+# Fields whose changes aren't news: the timestamps change on every scrape, and warnings change
+# nothing on the page.
 NOT_NEWS = {"scraped_at", "as_of", "warnings"}
 API = "https://api.github.com"
 
@@ -109,6 +110,9 @@ def found_news():
     before = read_data()
     result = subprocess.run([sys.executable, "scrape.py"], cwd=ROOT, capture_output=True, text=True)
     print(result.stdout.strip() or result.stderr.strip(), flush=True)
+    if "HTTP 403" in result.stdout:  # as on 2026-12-22: asking all night won't change it
+        say("BCLC refuses requests from this server; leaving it to the scheduled Scrape runs.")
+        sys.exit(0)
     try:
         return result.returncode == 0 and is_news(before, read_data())
     finally:

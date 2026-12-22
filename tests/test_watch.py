@@ -27,9 +27,8 @@ def next_doc(g649=(4454, "2026-09-26"), lottomax=(1274, "2026-09-29")):
 def test_a_draw_is_settled_once_stored_and_the_next_jackpot_is_posted():
     saturday = date(2026, 9, 26)
     assert not watch.game_settled("lotto649", saturday, [WEDNESDAY_649], next_doc())
-    # stored, but the next jackpot isn't posted yet (the sites list no draw number meanwhile)
-    waiting = next_doc(g649=(None, "2026-09-26"))
-    assert not watch.game_settled("lotto649", saturday, [WEDNESDAY_649, SATURDAY_649], waiting)
+    # stored, but the next jackpot isn't posted yet, so the finished draw stays listed
+    assert not watch.game_settled("lotto649", saturday, [WEDNESDAY_649, SATURDAY_649], next_doc())
     assert watch.game_settled("lotto649", saturday, [WEDNESDAY_649, SATURDAY_649], next_doc(g649=(4455, "2026-09-30")))
 
 
@@ -54,12 +53,19 @@ def test_only_real_changes_count_as_news():
     restamped["next.json"]["scraped_at"] = "2026-09-27T03:00:00Z"
     restamped["next.json"]["lotto649"]["as_of"] = "2026-09-27T03:00:00Z"
     assert not watch.is_news(before, restamped)
-    # after midnight, a scrape notes the draw has passed while its results are pending
     noted = {"next.json": next_doc(), "draws.json": {"draws": [WEDNESDAY_649]}}
-    noted["next.json"]["warnings"] = ["Lotto 6/49: the 2026-09-26 draw has passed but the source hasn't moved on"]
+    noted["next.json"]["warnings"] = ["Lotto Max: results for 2026-09-25 not stored yet"]
     assert not watch.is_news(before, noted)
     assert watch.is_news(before, {"next.json": next_doc(), "draws.json": {"draws": [WEDNESDAY_649, SATURDAY_649]}})
     assert watch.is_news(before, {"next.json": next_doc(g649=(4455, "2026-09-30")), "draws.json": before["draws.json"]})
+
+
+def test_a_watch_that_bclc_refuses_ends_instead_of_asking_all_night(monkeypatch):
+    refused = SimpleNamespace(stdout="ERROR: BCLC's newest draws unavailable (.../draw/latest: HTTP 403)", stderr="", returncode=1)
+    monkeypatch.setattr(watch.subprocess, "run", lambda *a, **k: refused)
+    with pytest.raises(SystemExit) as stop:
+        watch.found_news()
+    assert stop.value.code == 0  # not a failed run: the Scrape workflow raises the alarm
 
 
 # ---------- whole runs, on a simulated clock ----------
@@ -90,7 +96,7 @@ NOVEMBER_7 = night(
 
 
 class World:
-    """The repo and the lottery sites: the night's result appears at `posted_at`, and a
+    """The repo and BCLC: the night's result appears at `posted_at`, and a
     Scrape run stores it along with the next jackpot."""
 
     def __init__(self, clock, posted_at, other_watcher=None, night=SEPTEMBER_26):
@@ -195,7 +201,7 @@ def test_a_run_far_ahead_of_the_draw_leaves_it_to_a_later_one(run):
 
 
 def test_a_run_started_by_hand_checks_once_even_far_ahead(run):
-    status, world, clock = run(utc(26, 11, 0), utc(27, 2, 55), "--now")  # Saturday 7 AM EDT
+    status, world, clock = run(utc(26, 8, 0), utc(27, 2, 55), "--now")  # Saturday 4 AM EDT
     assert (status, world.checks, world.handovers, world.scrapes) == (0, 1, 0, 0)
 
 

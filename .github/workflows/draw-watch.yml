@@ -2,11 +2,11 @@ name: Draw watch
 
 # Updates the page soon after each draw (10:30 PM Eastern, Tue/Wed/Fri/Sat). GitHub starts
 # scheduled runs anywhere from minutes to hours late and sometimes skips them, so this is
-# scheduled several times each draw day, well ahead of the draw; the first run to start
-# keeps watch and later ones see it and exit. watch.py sleeps until just after the draw,
-# handing over to a fresh run (started by dispatch, so at once) before the 6-hour job
-# limit, then checks the lottery sites every 10 minutes and starts the Scrape workflow
-# (commit, redeploy, alerts) as soon as there's anything new. See watch.py.
+# scheduled several times each draw day, well ahead of the draw, and the Scrape workflow's
+# scheduled runs start it too; the first run to start keeps watch and later ones see it and
+# exit. watch.py sleeps until just after the draw, handing over to a fresh run (started by
+# dispatch, so at once) before the 6-hour job limit, then checks BCLC every 10 minutes and
+# starts the Scrape workflow (commit, redeploy, alerts) as soon as there's anything new.
 on:
   schedule:
     - cron: "7 16 * * 2,3,5,6"  # draw days, 12:07 PM EDT / 11:07 AM EST

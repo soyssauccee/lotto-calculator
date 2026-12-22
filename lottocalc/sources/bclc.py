@@ -1,4 +1,4 @@
-"""BCLC's lottery results service (playnow.com), the primary source since December 2026.
+"""BCLC's lottery results service (playnow.com), the source since December 2026.
 
 Until then the source was WCLC, whose pages now redirect to lottospot.ca: a script-only
 site whose robots.txt closes its data API to bots. BCLC's PlayNow site loads the same
@@ -37,9 +37,12 @@ def parse_latest(body):
 
 
 def parse_next(body, game):
-    """Next-draw info for one game."""
+    """Next-draw info for one game. NotPosted between a draw and the posting of the next
+    jackpot, while BCLC shows it as null (6/49) or 0 (Lotto Max)."""
     info = _json(body)
     try:
+        if not info["six49GPJackpot" if game == model.LOTTO_649 else "jackpot"]:
+            raise NotPosted("next jackpot not posted yet")
         draw_date = date.fromisoformat(info["nextDrawDate"][:10]).isoformat()
         if game == model.LOTTO_649:
             return {
@@ -55,6 +58,8 @@ def parse_next(body, game):
             "maxplus_count": info["additionalDrawsCount"],
             "maxplus_prize": round(info["additionalDrawsAmount"]),
         }
+    except NotPosted:
+        raise
     except (KeyError, TypeError, ValueError):
         raise ParseError(f"unreadable next-draw info {body[:200]!r}") from None
 

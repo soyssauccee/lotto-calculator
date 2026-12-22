@@ -93,17 +93,11 @@ def predictions_with_errors(errors, special=False):
     return [forecast.Prediction(i, "2026-01-01", special, 1, 1.0, e) for i, e in enumerate(errors)]
 
 
-def test_range_from_few_errors_assumes_normal_errors():
-    errors = [0.02, -0.03] * 15  # 30 errors: too few to trust their 10th/90th percentiles
-    low, high = forecast._error_range(predictions_with_errors(errors), special=False)
-    rms = math.sqrt(np.mean(np.square(errors)))
+def test_range_is_sized_by_the_latest_errors():
+    latest = [0.02, -0.03] * (forecast.RANGE_ERRORS // 2)
+    low, high = forecast._error_range(predictions_with_errors([0.5] * 40 + latest), special=False)
+    rms = math.sqrt(np.mean(np.square(latest)))
     assert (low, high) == pytest.approx((-forecast.Z_80 * rms, forecast.Z_80 * rms))
-
-
-def test_range_from_many_errors_uses_their_quantiles():
-    errors = list(np.linspace(-0.10, 0.02, 101))
-    low, high = forecast._error_range(predictions_with_errors(errors), special=False)
-    assert (low, high) == pytest.approx((-0.088, 0.008))
 
 
 def test_special_draws_get_their_own_range():

@@ -1,13 +1,13 @@
 import json
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
 
 import scrape
-from lottocalc import model, store
+from lottocalc import alerts, model, store
 from lottocalc.http import FetchError
-from lottocalc.sources import bclc, lotterycanada
+from lottocalc.sources import bclc
 
 FIXTURES = Path(__file__).parent / "fixtures"
 LATEST = {  # what every run fetches: the newest draws, then each game's next draw
@@ -21,16 +21,13 @@ DETAILS = {  # each draw's results, by date
     **{bclc.draw_url(model.LOTTO_MAX, day): f"bclc_max_{n}.json" for n, day in zip((1270, 1271, 1272), (
         "2026-09-15", "2026-09-18", "2026-09-22"))},
 }
-BACKUP = {
-    lotterycanada.NEXT_URLS[model.LOTTO_649]: "lc_649.html",
-    lotterycanada.NEXT_URLS[model.LOTTO_MAX]: "lc_max.html",
-}
 NOW = datetime(2026, 9, 24, 0, 0, tzinfo=timezone.utc)  # 8 PM Eastern, before Wednesday's 6/49 draw
 STAMP = "2026-09-24T00:00:00Z"
 
 
 class FakeSession:
-    """Serves saved pages by URL; any other URL fails like a missing page."""
+    """Serves saved pages by URL (a dict is an answer made up for the test); any other URL
+    fails like a missing page."""
 
     def __init__(self, pages):
         self.pages = pages
@@ -44,7 +41,8 @@ class FakeSession:
         self.requested.append(url)
         if url not in self.pages:
             raise FetchError(f"{url}: HTTP 404")
-        return (FIXTURES / self.pages[url]).read_text(encoding="utf-8")
+        page = self.pages[url]
+        return json.dumps(page) if isinstance(page, dict) else (FIXTURES / page).read_text(encoding="utf-8")
 
 
 def stored(game, number):
@@ -84,10 +82,10 @@ def test_first_run_stores_the_latest_draws_and_the_next_draw():
         "jackpot": 5_000_000,
         "gold_ball_amount": 10_000_000,
         "balls_remaining": 30,
-        "source": "bclc",
         "forecast": None,
         "value": None,
         "as_of": STAMP,
+        "stale": False,
     }
     assert next_doc[model.LOTTO_MAX] == {
         "draw_number": 1273,
@@ -96,10 +94,10 @@ def test_first_run_stores_the_latest_draws_and_the_next_draw():
         "maxmillions_count": 6,
         "maxplus_count": 60,
         "maxplus_prize": 100_000,
-        "source": "bclc",
         "forecast": None,
         "value": None,
         "as_of": STAMP,
+        "stale": False,
     }
     assert (next_doc["errors"], next_doc["warnings"]) == (report.errors, report.warnings)
 
@@ -160,58 +158,82 @@ def test_nothing_new_costs_three_requests():
     assert (report.added, report.errors) == ([], [])
 
 
-def test_bclc_outage_takes_the_next_draw_from_the_backup():
+def next_max(draw_date, jackpot, maxmillions=0):
+    body = json.loads((FIXTURES / "bclc_next_max.json").read_text(encoding="utf-8"))
+    return dict(body, nextDrawDate=f"{draw_date}T00:00", jackpot=jackpot, bonusDraws=maxmillions,
+                additionalDrawsCount=round(jackpot / 1e6))
+
+
+def test_an_outage_keeps_the_previous_next_draw_marked_stale():
+    history = store.load_draws(FIXTURES / "draws_history.json")
+    good, _ = scrape.update(FakeSession(LATEST), history, None, NOW)
+    next_doc, report = scrape.update(FakeSession({}), history, good, NOW)
+    for game in model.GAMES:
+        assert next_doc[game] == dict(good[game], stale=True)
+    assert next_doc["recommendation"] == good["recommendation"]  # the page keeps its recommendation
+    assert len(report.errors) == 3 and next_doc["errors"] == report.errors
+    assert scrape.update(FakeSession({}), [], None, NOW)[0][model.LOTTO_MAX] is None  # nothing to keep
+
+
+def test_an_older_listing_doesnt_replace_a_newer_next_draw():
     draws = [stored(model.LOTTO_649, 4452), stored(model.LOTTO_MAX, 1272)]
-    next_doc, report = scrape.update(FakeSession(BACKUP), draws, None, NOW)
-
-    assert next_doc[model.LOTTO_649]["source"] == "lotterycanada"
-    assert next_doc[model.LOTTO_649]["draw_number"] == 4453
-    assert next_doc[model.LOTTO_649]["gold_ball_amount"] == 10_000_000
-    assert next_doc[model.LOTTO_MAX]["jackpot"] == 60_000_000
-    assert report.errors == [f"BCLC's newest draws unavailable, so no new draws ({bclc.LATEST_URL}: HTTP 404)"]
-    assert any("backup" in w for w in report.warnings)
-    assert next_doc["errors"] == report.errors
-
-
-def test_total_outage_keeps_the_previous_next_draw_marked_stale():
-    previous = {
-        model.LOTTO_649: {"draw_number": 4453, "draw_date": "2026-09-23", "as_of": "2026-09-23T12:00:00Z"},
-        model.LOTTO_MAX: None,
-    }
-    next_doc, report = scrape.update(FakeSession({}), [], previous, NOW)
-    assert next_doc[model.LOTTO_649]["stale"] is True
-    assert next_doc[model.LOTTO_649]["as_of"] == "2026-09-23T12:00:00Z"
-    assert next_doc[model.LOTTO_MAX] is None
-    assert report.errors
-
-
-def test_a_source_that_is_behind_doesnt_replace_a_newer_next_draw():
-    # In an outage of the main source the backup once listed draws from the week before: older than what's known, so kept out
-    draws = [stored(model.LOTTO_649, 4452), stored(model.LOTTO_MAX, 1272)]
-    previous = {
-        model.LOTTO_649: {"draw_number": 4454, "draw_date": "2026-09-26", "source": "bclc", "as_of": "2026-09-23T12:00:00Z"},
-        model.LOTTO_MAX: {"draw_number": 1273, "draw_date": "2026-09-25", "source": "bclc", "as_of": "2026-09-23T12:00:00Z"},
-    }
-    next_doc, report = scrape.update(FakeSession(BACKUP), draws, previous, NOW)  # the backup lists 09-23 and 09-25
-
+    previous = {model.LOTTO_649: {"draw_number": 4454, "draw_date": "2026-09-26", "as_of": "2026-09-23T12:00:00Z"}}
+    next_doc, report = scrape.update(FakeSession(LATEST), draws, previous, NOW)  # BCLC lists 09-23
     assert next_doc[model.LOTTO_649] == dict(previous[model.LOTTO_649], stale=True)
-    assert ("Lotto 6/49: Lottery Canada lists the 2026-09-23 draw, older than the 2026-09-26 one already known; "
-            "kept the last good data") in report.errors
-    assert next_doc[model.LOTTO_MAX]["source"] == "lotterycanada"  # the same draw as the one known is used
-    assert [w for w in report.warnings if "backup" in w] == ["Lotto Max: next draw taken from the backup source, Lottery Canada"]
+    assert "lists the 2026-09-23 draw, older than the 2026-09-26 one" in report.errors[0]
 
 
-def test_a_source_with_a_broken_amount_doesnt_replace_a_good_next_draw(monkeypatch):
-    # The backup once showed a $0 Gold Ball: for the draw already known, the good copy stays
-    good, _ = scrape.update(FakeSession(LATEST), store.load_draws(FIXTURES / "draws_history.json"), None, NOW)
-    real = lotterycanada.parse_next
-    monkeypatch.setattr(lotterycanada, "parse_next", lambda html, game: dict(
-        real(html, game), **({"gold_ball_amount": 0} if game == model.LOTTO_649 else {})))
-    next_doc, report = scrape.update(FakeSession(BACKUP), store.load_draws(FIXTURES / "draws_history.json"), good, NOW)
+def test_a_listing_stuck_on_a_finished_draw_is_an_error():
+    draws = [stored(model.LOTTO_649, 4452), stored(model.LOTTO_MAX, 1272)]
+    good, _ = scrape.update(FakeSession(LATEST), draws, None, NOW)
+    next_noon = datetime(2026, 9, 24, 16, 0, tzinfo=timezone.utc)  # 13.5 hours after Wednesday's draw
+    _, report = scrape.update(FakeSession(LATEST), draws, good, next_noon)
+    assert report.errors == ["Lotto 6/49: BCLC still lists the 2026-09-23 draw as the next one"]
 
-    assert next_doc[model.LOTTO_649] == dict(good[model.LOTTO_649], stale=True)
-    assert "Lotto 6/49: next Gold Ball jackpot missing" in report.errors
-    assert next_doc["recommendation"]["top_prizes"]["game"] == model.LOTTO_MAX  # the page keeps its recommendation
+
+def test_a_draw_night_is_one_change_once_results_and_jackpot_are_both_in():
+    # Friday's draw #1271, with BCLC's listing as seen on 2026-12-12 and 2026-12-18
+    draws = [d for d in store.load_draws(FIXTURES / "draws_history.json") if (d["game"], d["draw_number"]) not in
+             ((model.LOTTO_MAX, 1271), (model.LOTTO_MAX, 1272), (model.LOTTO_649, 4452))]
+    latest = json.loads((FIXTURES / "bclc_latest.json").read_text(encoding="utf-8"))
+    newest_649 = dict(latest["SIX49"], drawNbr=4451, drawDate="Sep 16, 2026")
+    newest_max = dict(latest["LMAX"], drawNbr=1270, drawDate="Sep 15, 2026")
+    listing = {
+        bclc.LATEST_URL: {"SIX49": newest_649, "LMAX": newest_max},
+        bclc.NEXT_URLS[model.LOTTO_649]: dict(json.loads((FIXTURES / "bclc_next_649.json").read_text(encoding="utf-8")),
+                                              nextDrawDate="2026-09-19T00:00", six49GPJackpot=32e6, six49GPWhiteBallsRemaining=18),
+        bclc.NEXT_URLS[model.LOTTO_MAX]: next_max("2026-09-18", 50e6, 2),
+    }
+
+    def at(day, hour, minute, previous, **changes):
+        listing.update({bclc.LATEST_URL if k == "latest" else bclc.NEXT_URLS[model.LOTTO_MAX]: v for k, v in changes.items()})
+        when = datetime(2026, 9, day, hour, minute, tzinfo=timezone.utc)
+        next_doc, report = scrape.update(FakeSession(listing | DETAILS if results_in else listing), draws, previous, when)
+        assert report.errors == []
+        return next_doc, report
+
+    results_in = False
+    evening, _ = at(18, 21, 0, None)
+    assert evening[model.LOTTO_MAX]["draw_number"] == 1271 and alerts.verdict(evening) == "skip"
+
+    held = evening
+    for step in (
+        dict(day=19, hour=1, minute=59, jackpot=next_max("2026-09-22", 50e6, 2)),  # 9:59 PM: already on the next date, old jackpot
+        dict(day=19, hour=4, minute=0, jackpot=next_max("2026-09-22", 0)),  # midnight: no jackpot
+        dict(day=19, hour=4, minute=56, jackpot=next_max("2026-09-22", 80e6, 14),  # 12:56 AM: jackpot, but no prizes
+             latest={"SIX49": newest_649, "LMAX": dict(newest_max, drawNbr=1271, drawDate="Sep 18, 2026")}),
+    ):
+        held, report = at(previous=held, **step)
+        assert held[model.LOTTO_MAX] == evening[model.LOTTO_MAX]
+        assert held["recommendation"] == evening["recommendation"] and alerts.value_alerts(evening, held) == []
+        assert "Lotto Max: waiting for the 2026-09-18 draw's results and the next jackpot" in report.pending
+
+    results_in = True
+    morning, report = at(19, 5, 27, held)
+    assert report.added == [(model.LOTTO_MAX, 1271, "2026-09-18")] and report.pending == []
+    assert (morning[model.LOTTO_MAX]["draw_number"], morning[model.LOTTO_MAX]["jackpot"]) == (1272, 80_000_000)
+    messages = alerts.value_alerts(held, morning)
+    assert messages[0].startswith("Lotto Max is worth playing: $0.4")
 
 
 def test_unreadable_draw_is_reported_and_not_stored():
@@ -231,7 +253,7 @@ def test_a_listed_draw_is_waited_for_until_its_prizes_are_posted():
     that_night = datetime(2026, 9, 23, 3, 50, tzinfo=timezone.utc)  # 11:50 PM Eastern
     next_doc, report = scrape.update(FakeSession(LATEST), draws, None, that_night)
 
-    assert (report.errors, report.pending) == ([], ["Lotto Max draw 1272"])
+    assert (report.errors, report.pending) == ([], ["Lotto Max draw 1272: listed, but its prizes aren't posted yet"])
     assert numbers(draws, model.LOTTO_MAX) == [1271]
     assert next_doc["errors"] == []
     assert "Lotto Max draw 1272: listed, but its prizes aren't posted yet" in scrape.summarize(next_doc, report, 3)
@@ -281,6 +303,7 @@ def test_main_updates_both_files_for_the_latest_draw(tmp_path, monkeypatch):
     draws_path, next_path = tmp_path / "draws.json", tmp_path / "next.json"
     store.write_if_changed(draws_path, store.dumps_draws([stored(model.LOTTO_649, 4451), stored(model.LOTTO_MAX, 1271)]))
     monkeypatch.setattr(scrape, "PoliteSession", lambda: FakeSession(LATEST | DETAILS))
+    monkeypatch.setattr(scrape, "POSTING_GRACE", timedelta(days=9999))  # the saved draws are long over by now
 
     assert scrape.main(["--data-dir", str(tmp_path)]) == 0
     draws = store.load_draws(draws_path)

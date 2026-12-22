@@ -86,9 +86,15 @@ function agoText(iso) {
   return Math.round(hours / 24) + " days ago";
 }
 
-function todayInToronto() {
-  // en-CA formats as YYYY-MM-DD, the same shape as draw dates
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+// "2026-12-22 22:31:05": sv-SE dates have the same shape as draw dates.
+function nowInToronto() {
+  return new Date().toLocaleString("sv-SE", { timeZone: "America/Toronto" });
+}
+
+// Whether the listed draw has been held (at 10:30 PM). It stays listed until its results and
+// the next jackpot are both posted.
+function isOver(info) {
+  return nowInToronto() >= `${info.draw_date} 22:30`;
 }
 
 function otherGame(game) {
@@ -114,12 +120,9 @@ function noticesHtml(next) {
   if ((Date.now() - Date.parse(next.scraped_at)) / 36e5 > STALE_HOURS) {
     notes.push(["warn", `These numbers were last checked ${agoText(next.scraped_at)}, so a jackpot may have changed.`]);
   }
-  const today = todayInToronto();
   for (const game of Object.keys(GAMES)) {
     const info = next[game];
-    if (!info) continue;
-    if (info.stale) notes.push(["warn", `${GAMES[game].name} couldn't be refreshed; showing data from ${agoText(info.as_of)}.`]);
-    else if (info.draw_date < today) notes.push(["warn", `${GAMES[game].name}'s ${dayText(info.draw_date)} draw is over; the next jackpot isn't posted yet.`]);
+    if (info?.stale) notes.push(["warn", `${GAMES[game].name} couldn't be refreshed; showing data from ${agoText(info.as_of)}.`]);
   }
   return notes.map(([level, text]) => `<p class="notice ${level}">${esc(text)}</p>`).join("");
 }
@@ -180,13 +183,12 @@ function skipHtml(next, basis) {
 
 function verdictHtml(next, basis) {
   const rec = next.recommendation?.[basis];
-  if (!rec) {
-    // Between a draw and the posting of the next jackpot, the source still lists the finished draw.
-    const waiting = Object.keys(GAMES).some((g) => next[g] && !next[g].draw_number);
-    const message = waiting
-      ? "Waiting for the next jackpot to be posted after the last draw. Check back in an hour or two."
+  const over = Object.keys(GAMES).find((g) => next[g] && isOver(next[g]));
+  if (over || !rec) {
+    const message = over
+      ? `${GAMES[over].name}'s ${dayText(next[over].draw_date)} draw is over. The next pick comes with its results and the next jackpot, usually by 2 AM Eastern.`
       : "Not enough data to compare the games yet.";
-    return `<p class="kicker">Recommendation</p><p class="verdict-sub">${message}</p>`;
+    return `<p class="kicker">Recommendation</p><p class="verdict-sub">${esc(message)}</p>`;
   }
   if (!next.recommendation.play) return skipHtml(next, basis);
   const best = rec.game;
@@ -474,7 +476,7 @@ function worthText(chart, big, all) {
 // A past draw's day: the charts reach back up to a year, so draws from an earlier year say which.
 function pastDayText(isoDate) {
   const year = isoDate.slice(0, 4);
-  return year === todayInToronto().slice(0, 4) ? dayText(isoDate) : `${dayText(isoDate)}, ${year}`;
+  return year === nowInToronto().slice(0, 4) ? dayText(isoDate) : `${dayText(isoDate)}, ${year}`;
 }
 
 function readoutText(p, chart) {

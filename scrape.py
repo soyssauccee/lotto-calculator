@@ -1,4 +1,4 @@
-"""Refresh data/next.json and data/draws.json from the lottery sites.
+"""Refresh data/next.json and data/draws.json from BCLC's lottery results.
 
     python scrape.py             fetch next-draw info and any draws not stored yet
     python scrape.py --backfill  also fetch every draw back to the current format's first
@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 
 from lottocalc import forecast, model, sales, store, value
 from lottocalc.http import FetchError, PoliteSession
-from lottocalc.sources import NotPosted, ParseError, bclc, lotterycanada
+from lottocalc.sources import NotPosted, ParseError, bclc
 
 DATA_DIR = Path(__file__).resolve().parent / "data"
 EASTERN = ZoneInfo("America/Toronto")
@@ -25,10 +25,9 @@ FIRST_RUN_DRAWS = 8  # with no history stored yet, take this many of the newest 
 MAX_CATCH_UP = 30  # a longer gap is a job for the backfill
 CHECKPOINT_EVERY = 25  # during a long catch-up, save after this many new draws
 BACKFILL_DELAY = 2.0  # seconds between requests during a backfill
-# A draw's prizes are posted a couple of hours after it. Until this long after the draw,
-# a draw without its prizes is waited for, not an error.
+# A draw's prizes and the next jackpot are posted 1.5 to 3.5 hours after it. Until this long
+# after the draw they are waited for; missing ones are an error only then.
 POSTING_GRACE = timedelta(hours=12)
-SOURCE_NAMES = {"bclc": "BCLC", "lotterycanada": "Lottery Canada"}
 
 
 @dataclass
@@ -36,7 +35,7 @@ class Report:
     errors: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
     added: list = field(default_factory=list)  # (game, draw_number, draw_date)
-    pending: list = field(default_factory=list)  # draws listed whose prizes aren't posted yet
+    pending: list = field(default_factory=list)  # what a recent draw is still waiting for
 
 
 def update(session, draws, previous_next, now, first_run_draws=FIRST_RUN_DRAWS, backfill=False, checkpoint=None):
@@ -48,76 +47,39 @@ def update(session, draws, previous_next, now, first_run_draws=FIRST_RUN_DRAWS, 
     report = Report()
     stamp = now.astimezone(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
-    newest, upcoming = {}, {}
+    newest = {}
     try:
         newest = bclc.parse_latest(session.get(bclc.LATEST_URL))
     except Exception as exc:
         report.errors.append(f"BCLC's newest draws unavailable, so no new draws ({_problem(exc)})")
-    for game in model.GAMES:
-        name = model.GAME_NAMES[game]
-        try:
-            upcoming[game] = dict(bclc.parse_next(session.get(bclc.NEXT_URLS[game]), game), source="bclc")
-            continue
-        except Exception as exc:
-            report.warnings.append(f"{name}: BCLC next-draw info unavailable ({_problem(exc)})")
-        try:
-            info = lotterycanada.parse_next(session.get(lotterycanada.NEXT_URLS[game]), game)
-        except Exception as exc:
-            report.errors.append(f"{name}: next draw unavailable from BCLC and Lottery Canada ({_problem(exc)})")
-            continue
-        upcoming[game] = dict(info, source="lotterycanada")
-
     for game, latest in newest.items():
         _catch_up(session, game, latest, draws, now, stamp, report, first_run_draws, backfill, checkpoint)
 
     next_doc = {"scraped_at": stamp}
-    today = now.astimezone(EASTERN).date()
     for game in model.GAMES:
         records = sorted((d for d in draws if d["game"] == game), key=lambda d: d["draw_number"])
         report.warnings += model.check_history(game, records)
         report.warnings += sales.annotate(records)
-        info = upcoming.get(game)
         previous = (previous_next or {}).get(game)
-        if info is not None and previous and info["draw_date"] < previous["draw_date"]:
-            # The source is behind (an outage, an old cached page), so it mustn't replace newer data.
-            report.errors.append(
-                f"{model.GAME_NAMES[game]}: {SOURCE_NAMES[info['source']]} lists the {info['draw_date']} draw, "
-                f"older than the {previous['draw_date']} one already known; kept the last good data"
-            )
-            info = None
-        elif info is not None and info["source"] == "lotterycanada":
-            report.warnings.append(f"{model.GAME_NAMES[game]}: next draw taken from the backup source, Lottery Canada")
-        if info is not None:
-            info = {"draw_number": _next_draw_number(game, info, records, report), **info}
+        info, failed = _next_draw(session, game, records, previous, now, report)
         if game == model.LOTTO_649:
             report.warnings += model.derive_gold_ball(records, info)
         value.annotate(records)  # needs est_plays and the Gold Ball state
         if info is None:
-            next_doc[game] = dict(previous, stale=True) if previous else None
+            next_doc[game] = dict(previous, stale=failed) if previous else None
             continue
-        if date.fromisoformat(info["draw_date"]) < today:
-            report.warnings.append(
-                f"{model.GAME_NAMES[game]}: the {info['draw_date']} draw has passed "
-                "but the source hasn't moved on to the next one yet"
-            )
-        errors, warnings = model.check_next(game, info)
-        report.errors += errors
-        report.warnings += warnings
-        if errors and previous and previous.get("value") and previous["draw_date"] == info["draw_date"]:
-            # The same draw as before, but unusable this time (a missing jackpot): keep the good copy.
-            next_doc[game] = dict(previous, stale=True)
-            continue
-        if info["draw_number"] and not errors:
+        report.warnings += model.check_next(game, info)
+        info["forecast"] = info["value"] = None
+        if info["draw_number"]:
             try:
                 info["forecast"] = forecast.forecast_next(game, records, info)
                 info["value"] = value.next_draw_value(game, info)
             except Exception as exc:
                 report.errors.append(f"{model.GAME_NAMES[game]}: sales forecast failed ({_problem(exc)})")
-                info["forecast"] = info["value"] = None
             else:
                 if info["forecast"] is None:
                     report.warnings.append(f"{model.GAME_NAMES[game]}: too little history to forecast sales; run --backfill")
-        next_doc[game] = dict(info, as_of=stamp)
+        next_doc[game] = dict(info, as_of=stamp, stale=False)
     next_doc["recommendation"] = value.recommend({g: (next_doc[g] or {}).get("value") for g in model.GAMES})
     next_doc["errors"] = report.errors
     next_doc["warnings"] = report.warnings
@@ -151,7 +113,7 @@ def _catch_up(session, game, newest, draws, now, stamp, report, first_run_draws,
         except Exception as exc:
             # Until a draw's results are posted, BCLC answers its date with HTTP 400 or a draw without prizes
             if isinstance(exc, (FetchError, NotPosted)) and _just_drawn(draw_date, now):
-                report.pending.append(f"{name} draw {number}")  # a later run stores it
+                report.pending.append(f"{name} draw {number}: listed, but its prizes aren't posted yet")
             else:
                 report.errors.append(f"{name} draw {number}: {_problem(exc)}")
             continue
@@ -160,15 +122,46 @@ def _catch_up(session, game, newest, draws, now, stamp, report, first_run_draws,
             report.errors.append(f"{name} draw {number} rejected: {'; '.join(problems)}")
             continue
         record.update(source="bclc", scraped_at=stamp)
-        store.merge_draw(draws, record)
+        draws.append(record)
         report.added.append((game, number, record["draw_date"]))
         if checkpoint and len(report.added) % CHECKPOINT_EVERY == 0:
             checkpoint(draws)
             print(f"  {name}: saved through draw {number} ({len(report.added)} new so far)", flush=True)
 
 
+def _next_draw(session, game, records, previous, now, report):
+    """(info, failed): the game's next draw as BCLC lists it, or None to keep the previous one,
+    with whether that is because something failed.
+
+    BCLC's listing is unusable around a draw: it moves on to the next date before the draw is
+    even held, still with the old jackpot, then shows none until the new one is posted. So the
+    previous draw is kept until its results and the next jackpot are both in, and everything
+    that compares updates (the alerts, watch.py) sees one change per draw, with all of it.
+    """
+    name = model.GAME_NAMES[game]
+    awaited = previous and _just_drawn(previous["draw_date"], now)
+    try:
+        info = bclc.parse_next(session.get(bclc.NEXT_URLS[game]), game)
+        if previous and info["draw_date"] < previous["draw_date"]:
+            raise ParseError(f"BCLC lists the {info['draw_date']} draw, older than the {previous['draw_date']} one already known")
+        if awaited:
+            moved_on = info["draw_date"] > previous["draw_date"]
+            has_results = any(d["draw_date"] == previous["draw_date"] for d in records)
+            if moved_on != has_results:
+                raise NotPosted("only one of the results and the next jackpot is in")
+        elif not _just_drawn(info["draw_date"], now):
+            report.errors.append(f"{name}: BCLC still lists the {info['draw_date']} draw as the next one")
+    except Exception as exc:
+        if awaited and isinstance(exc, NotPosted):
+            report.pending.append(f"{name}: waiting for the {previous['draw_date']} draw's results and the next jackpot")
+            return None, False
+        report.errors.append(f"{name}: next draw unavailable, kept the last good data ({_problem(exc)})")
+        return None, True
+    return {"draw_number": _next_draw_number(game, info, records, report), **info}, False
+
+
 def _just_drawn(draw_date, now):
-    """Whether a draw on `draw_date` was held less than POSTING_GRACE ago."""
+    """Whether a draw on `draw_date` is still to come or was held less than POSTING_GRACE ago."""
     held = datetime.combine(date.fromisoformat(draw_date), model.DRAW_TIME, EASTERN)
     return now - held < POSTING_GRACE
 
@@ -186,14 +179,13 @@ def _next_draw_number(game, info, records, report):
     """Number of the advertised draw, counting scheduled draws since the newest stored one."""
     if not records:
         return None
-    name, last = model.GAME_NAMES[game], records[-1]
+    last = records[-1]
     pending = model.draws_between(game, date.fromisoformat(last["draw_date"]), date.fromisoformat(info["draw_date"]))
     if not pending:
-        report.warnings.append(f"{name}: next draw listed as {info['draw_date']}, which already has results")
-        return None
+        return None  # it already has results
     if len(pending) > 1:
         missing = ", ".join(d.isoformat() for d in pending[:-1])
-        report.warnings.append(f"{name}: results for {missing} not stored yet")
+        report.warnings.append(f"{model.GAME_NAMES[game]}: results for {missing} not stored yet")
     return last["draw_number"] + len(pending)
 
 
@@ -201,8 +193,8 @@ def summarize(next_doc, report, requests_made):
     def dollars(value):
         return f"${value:,}" if isinstance(value, (int, float)) else "?"
 
-    def origin(info):
-        return f"[{info.get('source')}{', STALE' if info.get('stale') else ''}]"
+    def stale(info):
+        return "  [STALE]" if info.get("stale") else ""
 
     lines = []
     def sales_forecast(info):
@@ -215,13 +207,13 @@ def summarize(next_doc, report, requests_made):
     if info:
         lines.append(
             f"Lotto 6/49  next {info['draw_date']} (#{info['draw_number']}): Gold Ball "
-            f"{dollars(info['gold_ball_amount'])} with {info['balls_remaining']} balls{sales_forecast(info)}  {origin(info)}"
+            f"{dollars(info['gold_ball_amount'])} with {info['balls_remaining']} balls{sales_forecast(info)}{stale(info)}"
         )
     info = next_doc.get(model.LOTTO_MAX)
     if info:
         lines.append(
             f"Lotto Max   next {info['draw_date']} (#{info['draw_number']}): jackpot {dollars(info['jackpot'])}, "
-            f"{info['maxmillions_count']} MAXMILLIONS, {info['maxplus_count']} MAXPLUS{sales_forecast(info)}  {origin(info)}"
+            f"{info['maxmillions_count']} MAXMILLIONS, {info['maxplus_count']} MAXPLUS{sales_forecast(info)}{stale(info)}"
         )
     recommendation = next_doc.get("recommendation") or {}
     best = recommendation.get("top_prizes")
@@ -241,7 +233,7 @@ def summarize(next_doc, report, requests_made):
             lines.append(f"{model.GAME_NAMES[game]}: added {len(added)} draw(s), #{added[0]}-#{added[-1]}")
     if not report.added:
         lines.append("No new draws.")
-    lines += [f"{p}: listed, but its prizes aren't posted yet" for p in report.pending]
+    lines += report.pending
     lines += [f"WARNING: {w}" for w in report.warnings]
     lines += [f"ERROR: {e}" for e in report.errors]
     lines.append(f"{requests_made} request(s) made.")
@@ -249,7 +241,7 @@ def summarize(next_doc, report, requests_made):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(description="Refresh next.json and draws.json from the lottery sites.")
+    parser = argparse.ArgumentParser(description="Refresh next.json and draws.json from BCLC's lottery results.")
     parser.add_argument("--data-dir", type=Path, default=DATA_DIR, help="folder with draws.json and next.json")
     parser.add_argument("--backfill", action="store_true", help="fetch every draw of the current format")
     parser.add_argument("--dry-run", action="store_true", help="fetch and report, but write nothing")

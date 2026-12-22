@@ -6,10 +6,10 @@ holiday season and a slow trend. Sales drift in runs, so the forecast then
 adds the average miss of the latest draws.
 
 The accuracy claims come from a walk-forward backtest: every past draw is
-predicted from earlier draws only. The 80% range is taken from those
-out-of-sample errors in similar draws, so it widens where the model has been
-less reliable (few balls left, Super Draws, the holidays). With too few past
-errors to trust their tails, it assumes normal errors of the same size.
+predicted from earlier draws only. The 80% range assumes normal errors of the
+size of the latest out-of-sample ones in similar draws, so it widens where the
+model has been less reliable (few balls left, Super Draws, the holidays) and
+when sales turn harder to predict.
 
 An upcoming Super Draw is not announced anywhere this project can read, so
 forecasts assume a normal draw; a Super Draw sells 6-18% more.
@@ -25,11 +25,11 @@ from . import model
 # backtest that matched or beat slower corrections (6/49: 2.7% average error vs 2.8% with
 # 70% of the last 4 draws' miss, which fell behind during the fall 2026 record-jackpot run).
 LEVEL_DRAWS = 2
-RANGE = (0.10, 0.90)  # quantiles of past errors that bound the 80% range
-Z_80 = 1.2816  # the same quantiles for normally distributed errors, in standard deviations
+Z_80 = 1.2816  # 80% of normally distributed errors are within this many standard deviations
 MIN_TRAINING = {model.LOTTO_649: 100, model.LOTTO_MAX: 16}  # draws before the first backtest prediction
-MIN_REGIME_ERRORS = 20  # fewer past errors in a regime than this: use all past errors
-MIN_QUANTILE_ERRORS = 50  # fewer past errors than this: too few to trust their tails
+# The 80% range is sized by this many latest errors. Using every past error, Lotto Max's held
+# only 61% of the time by December 2026, once its sales had become harder to predict.
+RANGE_ERRORS = 20
 FORMAT_START = {model.LOTTO_649: date(2022, 9, 14), model.LOTTO_MAX: date(2026, 4, 14)}
 
 
@@ -127,13 +127,11 @@ def backtest(game, draws):
 
 
 def _error_range(predictions, special):
-    """(low, high) bounds on the log error, from past predictions in the same regime."""
+    """(low, high) bounds on the log error, from the latest predictions in the same regime,
+    or in any if it has too few."""
     same = [p.error for p in predictions if p.special == special]
-    errors = np.array(same if len(same) >= MIN_REGIME_ERRORS else [p.error for p in predictions])
-    if len(errors) >= MIN_QUANTILE_ERRORS:
-        low, high = np.quantile(errors, RANGE)
-        return float(low), float(high)
-    spread = Z_80 * float(np.sqrt(np.mean(errors**2)))
+    errors = same if len(same) >= RANGE_ERRORS else [p.error for p in predictions]
+    spread = Z_80 * float(np.sqrt(np.mean(np.square(errors[-RANGE_ERRORS:]))))
     return -spread, spread
 
 
@@ -141,7 +139,7 @@ def accuracy(predictions):
     """Summary of backtest errors, including how often an honestly built 80% range held."""
     ape = np.abs(np.expm1([p.error for p in predictions]))
     covered = []
-    for k in range(MIN_REGIME_ERRORS, len(predictions)):
+    for k in range(RANGE_ERRORS, len(predictions)):
         low, high = _error_range(predictions[:k], predictions[k].special)
         covered.append(low <= predictions[k].error <= high)
 
@@ -170,7 +168,7 @@ def forecast_next(game, draws, upcoming):
     `upcoming` is the next-draw info from next.json; it is treated as a normal (non-Super) draw.
     """
     history = _history(game, draws)
-    if len(history) < MIN_TRAINING[game] + MIN_REGIME_ERRORS:
+    if len(history) < MIN_TRAINING[game] + RANGE_ERRORS:
         return None
     predictions = backtest(game, history)
     X = _design(game, history)

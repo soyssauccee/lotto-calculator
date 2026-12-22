@@ -37,6 +37,16 @@ def test_unreadable_responses_are_parse_errors(body):
         bclc.parse_next(body, model.LOTTO_MAX)
 
 
+@pytest.mark.parametrize("game, fixture, blank", [
+    (model.LOTTO_649, "bclc_next_649.json", {"six49GPJackpot": None, "six49GPGoldBallsRemaining": 0, "six49GPWhiteBallsRemaining": 0}),
+    (model.LOTTO_MAX, "bclc_next_max.json", {"jackpot": 0.0, "bonusDraws": 0, "additionalDrawsCount": 0}),
+])
+def test_next_jackpot_not_posted_yet_says_so(page, game, fixture, blank):
+    # as BCLC answers from a draw until the next jackpot is posted
+    with pytest.raises(NotPosted):
+        bclc.parse_next(json.dumps(dict(json.loads(page(fixture)), **blank)), game)
+
+
 def test_649_gold_ball_win(page):
     draw = bclc.parse_draw(page("bclc_649_4452.json"), model.LOTTO_649)
     assert (draw["draw_number"], draw["draw_date"]) == (4452, "2026-09-19")

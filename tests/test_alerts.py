@@ -48,10 +48,8 @@ def test_errors_are_reported_only_once_they_last_two_runs():
     assert alerts.should_report(first, second)
 
 
-def test_falling_back_to_the_backup_source_counts_as_a_problem():
-    warning = "Lotto Max: next draw taken from the backup source, Lottery Canada"
-    degraded = doc("2026-09-24T21:17:00Z", warnings=[warning, "Lotto 6/49: results for 2026-09-23 not stored yet"])
-    assert alerts.problems(degraded) == [warning]
+def test_warnings_are_not_problems():
+    assert alerts.problems(doc("2026-09-24T21:17:00Z", warnings=["Lotto 6/49: results for 2026-09-23 not stored yet"])) == []
 
 
 def test_switch_between_games_worth_playing_is_announced():
@@ -163,13 +161,10 @@ def test_no_post_draw_message_without_a_new_draw():
     assert alerts.value_alerts(CLEAN_BEFORE, CLEAN_NOW) == []  # the same draws, scraped again
 
 
-def test_post_draw_message_waits_for_the_next_jackpot():
-    waiting = doc("2026-09-27T03:10:00Z")
-    waiting[model.LOTTO_649]["draw_number"] = None  # result in, next jackpot not posted yet
-    assert alerts.value_alerts(CLEAN_NOW, waiting) == []
+def test_post_draw_message_is_sent_only_once():
     posted = doc("2026-09-27T05:40:00Z", g649_draw=4455)
-    assert len(alerts.value_alerts(waiting, posted)) == 1
-    assert alerts.value_alerts(posted, doc("2026-09-27T11:17:00Z", g649_draw=4455)) == []  # and only once
+    assert len(alerts.value_alerts(CLEAN_NOW, posted)) == 1
+    assert alerts.value_alerts(posted, doc("2026-09-27T11:17:00Z", g649_draw=4455)) == []
 
 
 class FakeGitHub:

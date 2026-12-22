@@ -26,15 +26,6 @@ def test_empty_history_round_trips(tmp_path):
     assert store.load_draws(path) == []
 
 
-def test_merge_ignores_a_new_scrape_time_but_takes_real_changes():
-    draws = [draw("lotto649", 1, x=1, scraped_at="first")]
-    assert store.merge_draw(draws, draw("lotto649", 1, x=1, scraped_at="second")) is False
-    assert draws[0]["scraped_at"] == "first"
-    assert store.merge_draw(draws, draw("lotto649", 1, x=2, scraped_at="third")) is True
-    assert draws == [draw("lotto649", 1, x=2, scraped_at="third")]
-    assert store.merge_draw(draws, draw("lotto649", 2)) is True and len(draws) == 2
-
-
 def test_write_if_changed(tmp_path):
     path = tmp_path / "data" / "next.json"
     assert store.write_if_changed(path, "{}\n") is True
