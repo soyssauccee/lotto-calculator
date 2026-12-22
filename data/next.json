@@ -1,16 +1,15 @@
 {
-  "scraped_at": "2026-12-22T17:59:46Z",
+  "scraped_at": "2026-12-22T18:13:46Z",
   "lotto649": {
     "draw_number": 4479,
     "draw_date": "2026-12-23",
     "jackpot": 5000000,
     "gold_ball_amount": 14000000,
     "balls_remaining": 28,
-    "source": "bclc",
     "forecast": {
       "plays": 3776466,
-      "low": 3555879,
-      "high": 4007514,
+      "low": 3420377,
+      "high": 4169626,
       "special": true,
       "assumes_no_super_draw": true,
       "backtest_mape": 0.0279,
@@ -19,13 +18,13 @@
     "value": {
       "per_dollar": 0.2337,
       "per_dollar_range": [
-        0.2254,
-        0.2425
+        0.2201,
+        0.2484
       ],
       "per_dollar_all_prizes": 0.4141,
       "per_dollar_all_prizes_range": [
-        0.4061,
-        0.4226
+        0.401,
+        0.4283
       ],
       "parts": {
         "gold_ball": 0.1292,
@@ -40,8 +39,8 @@
       },
       "price": 3
     },
-    "as_of": "2026-12-22T04:12:41Z",
-    "stale": true
+    "as_of": "2026-12-22T18:13:46Z",
+    "stale": false
   },
   "lottomax": {
     "draw_number": 1298,
@@ -50,11 +49,10 @@
     "maxmillions_count": 14,
     "maxplus_count": 80,
     "maxplus_prize": 100000,
-    "source": "bclc",
     "forecast": {
       "plays": 8467390,
-      "low": 8098831,
-      "high": 8826165,
+      "low": 7591943,
+      "high": 9443788,
       "special": false,
       "assumes_no_super_draw": false,
       "backtest_mape": 0.0341,
@@ -63,13 +61,13 @@
     "value": {
       "per_dollar": 0.449,
       "per_dollar_range": [
-        0.4467,
-        0.4514
+        0.4428,
+        0.4547
       ],
       "per_dollar_all_prizes": 0.6462,
       "per_dollar_all_prizes_range": [
-        0.644,
-        0.6485
+        0.6402,
+        0.6516
       ],
       "parts": {
         "jackpot": 0.3522,
@@ -83,8 +81,8 @@
       },
       "price": 6
     },
-    "as_of": "2026-12-22T04:12:41Z",
-    "stale": true
+    "as_of": "2026-12-22T18:13:46Z",
+    "stale": false
   },
   "recommendation": {
     "play": true,
@@ -104,13 +102,6 @@
       "close_call": false
     }
   },
-  "errors": [
-    "BCLC's newest draws unavailable, so no new draws (https://www.playnow.com/bclc-lottery-be/services2/lotto/draw/latest: HTTP 403)",
-    "Lotto 6/49: Lottery Canada lists the 2026-12-09 draw, older than the 2026-12-23 one already known; kept the last good data",
-    "Lotto Max: Lottery Canada lists the 2026-12-08 draw, older than the 2026-12-22 one already known; kept the last good data"
-  ],
-  "warnings": [
-    "Lotto 6/49: BCLC next-draw info unavailable (https://www.playnow.com/bclc-lottery-be/services2/lotto/jackpot/six49: HTTP 403)",
-    "Lotto Max: BCLC next-draw info unavailable (https://www.playnow.com/bclc-lottery-be/services2/lotto/jackpot/lmax: HTTP 403)"
-  ]
+  "errors": [],
+  "warnings": []
 }
