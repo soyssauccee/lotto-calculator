@@ -257,7 +257,7 @@ from a closed path, and the terms of the independent results sites forbid extrac
 When BCLC can't be read, the last good data stays up, marked as stale.
 
 On December 22, 2026, BCLC's firewall began refusing GitHub's servers (HTTP 403 in all 6 probe
-runs), while the same requests from a home connection in Ontario still worked. Until that lifts,
+runs), while the same requests from a home connection still worked. Until that lifts,
 scheduled runs fail with a data-problem alert, and the data is refreshed by running `scrape.py`
 at home and pushing `data/`, which redeploys the page.
 
