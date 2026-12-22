@@ -1,5 +1,5 @@
 {
-  "scraped_at": "2026-12-22T04:12:41Z",
+  "scraped_at": "2026-12-22T17:59:46Z",
   "lotto649": {
     "draw_number": 4479,
     "draw_date": "2026-12-23",
@@ -40,7 +40,8 @@
       },
       "price": 3
     },
-    "as_of": "2026-12-22T04:12:41Z"
+    "as_of": "2026-12-22T04:12:41Z",
+    "stale": true
   },
   "lottomax": {
     "draw_number": 1298,
@@ -82,7 +83,8 @@
       },
       "price": 6
     },
-    "as_of": "2026-12-22T04:12:41Z"
+    "as_of": "2026-12-22T04:12:41Z",
+    "stale": true
   },
   "recommendation": {
     "play": true,
@@ -102,6 +104,13 @@
       "close_call": false
     }
   },
-  "errors": [],
-  "warnings": []
+  "errors": [
+    "BCLC's newest draws unavailable, so no new draws (https://www.playnow.com/bclc-lottery-be/services2/lotto/draw/latest: HTTP 403)",
+    "Lotto 6/49: Lottery Canada lists the 2026-12-09 draw, older than the 2026-12-23 one already known; kept the last good data",
+    "Lotto Max: Lottery Canada lists the 2026-12-08 draw, older than the 2026-12-22 one already known; kept the last good data"
+  ],
+  "warnings": [
+    "Lotto 6/49: BCLC next-draw info unavailable (https://www.playnow.com/bclc-lottery-be/services2/lotto/jackpot/six49: HTTP 403)",
+    "Lotto Max: BCLC next-draw info unavailable (https://www.playnow.com/bclc-lottery-be/services2/lotto/jackpot/lmax: HTTP 403)"
+  ]
 }
