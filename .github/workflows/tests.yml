@@ -1,6 +1,7 @@
 name: Tests
 
-# The offline test suite, on every push and pull request that touches code.
+# The offline test suite, then the whole page in a real browser, on every push and pull request
+# that touches code.
 on:
   push:
     branches: [main]
@@ -23,3 +24,8 @@ jobs:
           cache: pip
       - run: pip install -r requirements-dev.txt
       - run: python -m pytest -q
+      - name: Every control on the page, in Chrome
+        if: ${{ !cancelled() }}
+        run: |
+          pip install -q playwright==1.63.0
+          python tests/page_check.py

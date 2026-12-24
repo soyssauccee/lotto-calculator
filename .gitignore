@@ -1,6 +1,7 @@
 .venv/
 __pycache__/
 .pytest_cache/
-.claude/
+.claude/*
+!.claude/skills/
 *.tmp
 refresh.log

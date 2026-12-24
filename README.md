@@ -221,7 +221,8 @@ it checks BCLC every 10 minutes, and as soon as anything is new (the results
 or the next jackpot, not just a fresh timestamp) it starts the Scrape workflow, which also
 runs at once when started that way. It stops when the night's results and next jackpots are
 all in, or at noon the next day.
-`.github/workflows/tests.yml` runs the test suite on every push that changes code.
+`.github/workflows/tests.yml` runs the test suite, and `tests/page_check.py` (every control on the page,
+in Chrome, at desktop and phone width), on every push that changes code.
 
 ### Fetching from a home PC
 
