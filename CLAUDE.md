@@ -13,6 +13,7 @@ This repository is public. Never commit a key, a personal name or email, or anyt
 - `python -m pytest -q`: scraper, model, alerts and watcher, against saved pages (`pip install -r requirements-dev.txt`; on the owner's PC, `.venv\Scripts\python`)
 - `python tests/page_check.py`: every control on the page in a real browser (needs `pip install playwright`)
 - `.github/workflows/tests.yml` runs both on every push that changes code.
+- Nothing to build. A push to main puts the page live; `install_refresh.ps1` sets up the home PC's fetching (run it again to repair it).
 - When the owner finds a bug, add the step that would have caught it.
 
 ## Rules
