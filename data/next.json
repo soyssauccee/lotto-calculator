@@ -1,5 +1,5 @@
 {
-  "scraped_at": "2026-12-31T19:08:23Z",
+  "scraped_at": "2027-01-01T18:22:38Z",
   "lotto649": {
     "draw_number": 4482,
     "draw_date": "2027-01-02",
@@ -39,7 +39,7 @@
       },
       "price": 3
     },
-    "as_of": "2026-12-31T19:08:23Z",
+    "as_of": "2027-01-01T18:22:38Z",
     "stale": false
   },
   "lottomax": {
@@ -81,7 +81,7 @@
       },
       "price": 6
     },
-    "as_of": "2026-12-31T19:08:23Z",
+    "as_of": "2027-01-01T18:22:38Z",
     "stale": false
   },
   "recommendation": {
